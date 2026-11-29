@@ -12,7 +12,7 @@ test:
 
 test-all:
 	python -m pytest tests/ -q
-	@python -c "from lawbuster.integrations import status; print('integrations:', status())"
+	@python -c "from vericite.integrations import status; print('integrations:', status())"
 
 # The site runs the package as a wheel inside Pyodide, so the wheel has to be
 # rebuilt from source or the page ships checks that no longer match the code.
@@ -32,7 +32,7 @@ serve: site
 reporters:
 	rm -rf /tmp/reporters-db
 	git clone --depth 1 https://github.com/freelawproject/reporters-db /tmp/reporters-db
-	python tools/import_reporters.py /tmp/reporters-db lawbuster/data/reporters.json
+	python tools/import_reporters.py /tmp/reporters-db vericite/data/reporters.json
 
 clean:
 	rm -rf build dist *.egg-info .pytest_cache site/vendor/*.whl

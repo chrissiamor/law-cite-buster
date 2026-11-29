@@ -1,4 +1,4 @@
-# LawBuster
+# Veri-Cite
 
 Plausibility and fact checks for legal documents, built on the idea behind
 [PoseBusters](https://github.com/maabuu/posebusters).
@@ -9,7 +9,7 @@ not a better score but a battery of cheap, deterministic checks that ask
 whether the output could exist at all.
 
 Legal drafting has the same gap. A citation can be perfectly well-formed, sit
-in a real reporter at a real page, and refer to nothing. LawBuster runs the
+in a real reporter at a real page, and refer to nothing. Veri-Cite runs the
 mechanical checks: does the reporter exist, could that series have published
 in that year, is the authority in a law library, is the case name the one at
 that citation, do the quoted words appear in the opinion, do the document's
@@ -17,7 +17,7 @@ own cross-references resolve.
 
 ## What it does not do
 
-LawBuster cannot tell you whether an authority *supports* the proposition it
+Veri-Cite cannot tell you whether an authority *supports* the proposition it
 is cited for, whether an argument is sound, or whether the law was applied
 correctly. Those are not mechanical properties and this is not a tool that
 can check them. It also does not replace a citator.
@@ -32,7 +32,7 @@ catches are the ones that are embarrassing in public.
 The offline checks need one piece of real-world data: which reporters exist
 and when each series was publishing. That table is vendored from Free Law
 Project's [reporters-db](https://github.com/freelawproject/reporters-db) into
-`lawbuster/data/reporters.json` — 1,338 series with year spans — rather than
+`vericite/data/reporters.json` — 1,338 series with year spans — rather than
 taken as a dependency, so the format checks work with no package access and
 inside a browser.
 
@@ -40,7 +40,7 @@ Refresh it with:
 
 ```bash
 git clone --depth 1 https://github.com/freelawproject/reporters-db
-python tools/import_reporters.py reporters-db lawbuster/data/reporters.json
+python tools/import_reporters.py reporters-db vericite/data/reporters.json
 ```
 
 Two layers sit on top of the vendored data, both deliberate:
@@ -137,22 +137,22 @@ The built-in reporter table is used either way; see below.
 
 ```bash
 # internal consistency only; needs nothing
-lawbust contract.docx --group internal
+vericite contract.docx --group internal
 
 # verify citations against a local law library
-lawbust brief.docx --corpus ./library
+vericite brief.docx --corpus ./library
 
 # verify against CourtListener, caching lookups
-lawbust brief.docx --courtlistener --cache .lawbuster-cache.json
+vericite brief.docx --courtlistener --cache .vericite-cache.json
 
 # machine-readable, for CI or a document pipeline
-lawbust brief.docx --corpus ./library --format json
+vericite brief.docx --corpus ./library --format json
 ```
 
 ```python
-import lawbuster
+import vericite
 
-report = lawbuster.bust_file("brief.docx", corpus="./library")
+report = vericite.bust_file("brief.docx", corpus="./library")
 print(report.verdict())                    # CLEAN / QUESTIONABLE / UNVERIFIED / BUSTED
 for f in report.failures:
     print(f.location.line, f.check, f.message)
@@ -186,7 +186,7 @@ This is the one design decision worth explaining, because getting it wrong
 would make the tool actively dangerous.
 
 PoseBusters checks pass or fail: a bond length is always measurable. A
-citation is only checkable if a law library can be reached. So LawBuster has a
+citation is only checkable if a law library can be reached. So Veri-Cite has a
 fourth outcome, and **`?` never counts as a pass**:
 
 | | meaning |
@@ -206,7 +206,7 @@ Consequences that follow from this and that the test suite enforces:
 - A quotation that cannot be found in an *excerpt* reports `?`, not `X`.
   Absence from a fragment is not absence from the opinion.
 - Subsequent treatment reports `?` unless the backend actually tracks
-  overruling. CourtListener does not, so LawBuster says so rather than
+  overruling. CourtListener does not, so Veri-Cite says so rather than
   implying a case is still good law. Run a citator.
 
 `--strict` turns unverified into a nonzero exit, which is the right setting
@@ -243,7 +243,7 @@ Format and internal checks need nothing. The rest need a library.
 | temporal | `authority_version` | which date's text was actually checked |
 | temporal | `authority_predates_document` | citing the future |
 
-`lawbust --list-checks` prints the current set.
+`vericite --list-checks` prints the current set.
 
 The highest-value checks are `case_name_matches` and `quote_supported`,
 because they catch the failures that *survive* a naive verification pass. A
@@ -284,7 +284,7 @@ the subsection is right, and the quotation is word-perfect — against the text
 deleted by the 2015 amendment, which replaced it with a proportionality
 standard. A checker that verified the citation and then the quotation against
 the current text would report "words not found", which is true and
-useless. LawBuster says which version it matched and when that version died:
+useless. Veri-Cite says which version it matched and when that version died:
 
 ```
 X FAIL [quote_is_current_text] critical line 52
@@ -312,7 +312,7 @@ backend has no version data" (`?`) rather than "this provision has never been
 amended" (`+`).
 
 With `--ecfr`, the history is fetched rather than declared: the eCFR serves
-dated snapshots, so LawBuster pulls the text in force on the document's date
+dated snapshots, so Veri-Cite pulls the text in force on the document's date
 alongside the current text and compares them. No `--as-of` needed — the
 document's own date is used when it has one.
 
@@ -338,7 +338,7 @@ offline.
 ```
 
 Add `_library.json` with `{"comprehensive": true}` **only** if the corpus
-really is complete for its jurisdiction. That flag is what licenses LawBuster
+really is complete for its jurisdiction. That flag is what licenses Veri-Cite
 to report a citation as nonexistent rather than merely unverified. Leave it
 off and misses degrade to `?`, which is the safe default.
 
@@ -361,15 +361,15 @@ citation.
 Writing another backend means implementing `lookup_case`, `lookup_statute`
 and a `comprehensive` property, returning `LookupResult.hit`,
 `LookupResult.missing` or `LookupResult.unavailable`. See
-`lawbuster/providers/corpus.py`.
+`vericite/providers/corpus.py`.
 
 ## Try it
 
 Two example documents ship with planted errors, and a small demo library:
 
 ```bash
-lawbust examples/demo_brief.md --corpus examples/library
-lawbust examples/demo_contract.md --all
+vericite examples/demo_brief.md --corpus examples/library
+vericite examples/demo_contract.md --all
 ```
 
 The brief contains a reporter series that had stopped publishing, a district

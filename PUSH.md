@@ -11,7 +11,7 @@ push will conflict:
 
 ```
 https://github.com/new
-  Name:        lawbuster
+  Name:        vericite
   Visibility:  your call — see the note below
   Initialize:  nothing. No README, no .gitignore, no licence.
 ```
@@ -21,9 +21,9 @@ Then tell me "it's created" and I'll attach and push the whole history.
 ## Or do it yourself
 
 ```bash
-tar xzf lawbuster-repo-0.7.0.tar.gz
-cd lawbuster-repo
-git remote add origin git@github.com:chrissiamor/lawbuster.git
+tar xzf vericite-repo-0.7.0.tar.gz
+cd vericite-repo
+git remote add origin git@github.com:chrissiamor/vericite.git
 git push -u origin main
 ```
 
@@ -48,7 +48,7 @@ flipping back doesn't really work.
 
 **1. Turn on Pages** — Settings → Pages → Source: **GitHub Actions**. The
 workflow rebuilds the wheel from source and deploys `site/`. Lands at
-`https://chrissiamor.github.io/lawbuster/`.
+`https://chrissiamor.github.io/vericite/`.
 
 **2. Configure the Word add-in**
 

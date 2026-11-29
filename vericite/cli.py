@@ -1,9 +1,9 @@
 """Command line interface.
 
-    lawbust brief.docx --corpus ./library
-    lawbust brief.docx --courtlistener --cache .lawbuster-cache.json
-    lawbust contract.md --group internal --format findings
-    lawbust *.docx --format json > report.json
+    vericite brief.docx --corpus ./library
+    vericite brief.docx --courtlistener --cache .vericite-cache.json
+    vericite contract.md --group internal --format findings
+    vericite *.docx --format json > report.json
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from typing import Sequence
 
 from . import __version__
 from .checks import ALL_CHECKS, GROUPS, select
-from .core import LawBuster, Outcome
+from .core import VeriCite, Outcome
 from .extract import ExtractionError, read_text
 from .parse import parse_document
 from .providers import build_library
@@ -34,7 +34,7 @@ exit codes:
   2  at least one check failed
   3  the run could not be completed
 
-LawBuster checks mechanical properties: whether a reporter exists, whether an
+Veri-Cite checks mechanical properties: whether a reporter exists, whether an
 authority is in the library, whether quoted words appear in the opinion,
 whether cross-references resolve. It does not and cannot check whether an
 authority supports the proposition it is cited for. Without --corpus,
@@ -45,13 +45,13 @@ says so rather than reporting a clean document.
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="lawbust",
+        prog="vericite",
         description="Plausibility and fact checks for legal documents.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("paths", nargs="*", help="documents to check ('-' for stdin)")
-    p.add_argument("--version", action="version", version=f"lawbuster {__version__}")
+    p.add_argument("--version", action="version", version=f"vericite {__version__}")
 
     lib = p.add_argument_group("law libraries")
     lib.add_argument(
@@ -178,7 +178,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if not args.paths:
         parser.print_usage()
-        print("lawbust: no documents given", file=sys.stderr)
+        print("vericite: no documents given", file=sys.stderr)
         return 3
 
     color = not args.no_color and sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
@@ -191,10 +191,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             all_checks=args.all,
         )
     except ValueError as exc:
-        print(f"lawbust: {exc}", file=sys.stderr)
+        print(f"vericite: {exc}", file=sys.stderr)
         return 3
     if not checks:
-        print("lawbust: the selection left no checks to run", file=sys.stderr)
+        print("vericite: the selection left no checks to run", file=sys.stderr)
         return 3
 
     try:
@@ -207,7 +207,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             ecfr_compare_as_of=args.as_of,
         )
     except (FileNotFoundError, ValueError) as exc:
-        print(f"lawbust: {exc}", file=sys.stderr)
+        print(f"vericite: {exc}", file=sys.stderr)
         return 3
 
     config = {
@@ -220,7 +220,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     needs_library = [c.name for c in checks if c.needs_library]
     if library is None and needs_library and not args.quiet:
         print(
-            "lawbust: no law library configured, so these checks cannot run: "
+            "vericite: no law library configured, so these checks cannot run: "
             + ", ".join(needs_library)
             + "\n          pass --corpus PATH, --courtlistener or --ecfr.\n",
             file=sys.stderr,
@@ -233,11 +233,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     for path in args.paths:
         # One library per run so the cache and rate limiter are shared.
         config["_lookups"] = {}
-        buster = LawBuster(checks, library=library, config=dict(config))
+        buster = VeriCite(checks, library=library, config=dict(config))
         try:
             text, label = read_text(path)
         except ExtractionError as exc:
-            print(f"lawbust: {path}: {exc}", file=sys.stderr)
+            print(f"vericite: {path}: {exc}", file=sys.stderr)
             worst = max(worst, 3)
             continue
 
@@ -299,7 +299,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         library.cache.flush()
     if library is not None and library.errors and not args.quiet:
         print(
-            "lawbust: library issues during this run:\n  "
+            "vericite: library issues during this run:\n  "
             + "\n  ".join(dict.fromkeys(library.errors)),
             file=sys.stderr,
         )

@@ -208,7 +208,7 @@ def render_markdown(report: Report, strict: bool = False) -> str:
     """A report to paste into a memo or attach to a review."""
     counts = report.counts
     out = [
-        f"# LawBuster report: {report.document}",
+        f"# Veri-Cite report: {report.document}",
         "",
         f"**Verdict: {report.verdict(strict=strict)}** -- "
         f"{counts['pass']} passed, {counts['fail']} failed, "
@@ -245,7 +245,7 @@ def render_markdown(report: Report, strict: bool = False) -> str:
         "",
         "---",
         "",
-        "LawBuster checks mechanical properties of citations, quotations and "
+        "Veri-Cite checks mechanical properties of citations, quotations and "
         "internal references. It does not assess whether an authority supports "
         "the proposition it is cited for. A clean report is not a substitute "
         "for reading the cases.",

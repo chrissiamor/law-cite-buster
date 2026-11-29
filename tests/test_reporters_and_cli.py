@@ -6,9 +6,9 @@ import os
 
 import pytest
 
-from lawbuster import reporters
-from lawbuster.cli import main
-from lawbuster.textutil import (
+from vericite import reporters
+from vericite.cli import main
+from vericite.textutil import (
     best_window_ratio,
     case_names_match,
     normalize_case_name,
@@ -211,7 +211,7 @@ def test_cli_json_output_parses(tmp_path, capsys):
 def test_cli_markdown_output(capsys):
     main([CONTRACT, "--no-color", "--format", "markdown"])
     out = capsys.readouterr().out
-    assert out.startswith("# LawBuster report")
+    assert out.startswith("# Veri-Cite report")
     assert "Failures" in out
 
 
@@ -267,7 +267,7 @@ def test_cache_file_is_written(tmp_path, capsys):
 
 
 def test_full_reporter_dataset_is_loaded():
-    assert reporters.HAS_FULL_DATA, "lawbuster/data/reporters.json should ship"
+    assert reporters.HAS_FULL_DATA, "vericite/data/reporters.json should ship"
     assert len(reporters.all_reporters()) > 1000
 
 
