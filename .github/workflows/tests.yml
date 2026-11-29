@@ -29,7 +29,7 @@ jobs:
           blocked = ["eyecite", "courts_db", "citeurl", "rapidfuzz", "reporters_db", "pypdf"]
           code = "import sys\n" + "".join(
               f"sys.modules[{m!r}] = None\n" for m in blocked
-          ) + "import lawbuster, lawbuster.web, lawbuster.cli\nprint('core imports clean')\n"
+          ) + "import vericite, vericite.web, vericite.cli\nprint('core imports clean')\n"
           sys.exit(subprocess.run([sys.executable, "-c", code]).returncode)
           PY
 
@@ -45,11 +45,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[all]" pytest pytest-cov
-      - run: python -m pytest tests/ -q --cov=lawbuster --cov-report=term-missing
+      - run: python -m pytest tests/ -q --cov=vericite --cov-report=term-missing
       - name: integrations are actually active
         run: |
           python -c "
-          from lawbuster.integrations import status
+          from vericite.integrations import status
           s = status()
           print(s)
           assert s['courts_db'], 'courts-db should be active'
@@ -74,7 +74,7 @@ jobs:
           python - <<'PY'
           import json
           new = json.load(open("/tmp/reporters.json"))
-          old = json.load(open("lawbuster/data/reporters.json"))
+          old = json.load(open("vericite/data/reporters.json"))
           a = {e["cite"] for e in old["editions"]}
           b = {e["cite"] for e in new["editions"]}
           added, gone = sorted(b - a), sorted(a - b)

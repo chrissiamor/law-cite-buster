@@ -1,6 +1,6 @@
-/* LawBuster browser front end.
+/* Veri-Cite browser front end.
  *
- * The whole Python boundary is one call to lawbuster.web.analyze_json, so this
+ * The whole Python boundary is one call to vericite.web.analyze_json, so this
  * file stays deliberately thin: extract text, hand it over, render what comes
  * back. No framework, no build step.
  *
@@ -17,13 +17,13 @@
   var PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v" + PYODIDE_VERSION + "/full/";
   var PDFJS_VERSION = "4.6.82";
   var PDFJS_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@" + PDFJS_VERSION + "/build/";
-  var WHEEL = "vendor/lawbuster-0.7.0-py3-none-any.whl";
+  var WHEEL = "vendor/veri_cite-0.7.0-py3-none-any.whl";
 
   var MAX_BYTES = 25 * 1024 * 1024;
 
   var el = function (id) { return document.getElementById(id); };
 
-  var CONFIG = window.LAWBUSTER_CONFIG || {};
+  var CONFIG = window.VERICITE_CONFIG || {};
 
   var state = {
     pyodide: null,
@@ -88,12 +88,12 @@
           return window.loadPyodide({ indexURL: PYODIDE_URL });
         })
         .then(function (py) {
-          status("Installing LawBuster…", { progress: 0.65 });
+          status("Installing Veri-Cite…", { progress: 0.65 });
           return py.loadPackage("micropip").then(function () {
             return py.runPythonAsync(
               "import micropip\n" +
               "await micropip.install('" + WHEEL + "')\n" +
-              "import lawbuster.web as web\n" +
+              "import vericite.web as web\n" +
               "web.version()\n"
             ).then(function (version) {
               state.pyodide = py;
@@ -350,9 +350,9 @@
     py.globals.set("_docx_bytes", new Uint8Array(buffer));
     return py.runPythonAsync(
       "import json\n" +
-      "from lawbuster.extract import _docx_to_text\n" +
+      "from vericite.extract import _docx_to_text\n" +
       "import os, tempfile\n" +
-      "_p = os.path.join(tempfile.mkdtemp(prefix='lawbuster-doc-'), 'u.docx')\n" +
+      "_p = os.path.join(tempfile.mkdtemp(prefix='vericite-doc-'), 'u.docx')\n" +
       "try:\n" +
       "    open(_p, 'wb').write(bytes(_docx_bytes.to_py()))\n" +
       "    _out = json.dumps({'text': _docx_to_text(_p)})\n" +
@@ -743,7 +743,7 @@
 
   function toMarkdown(report) {
     var lines = [
-      "# LawBuster report: " + report.document,
+      "# Veri-Cite report: " + report.document,
       "",
       "**Verdict: " + report.verdict + "** — " + report.counts.fail +
         " failed, " + report.counts.warn + " warnings, " + report.counts.skip +
@@ -972,13 +972,13 @@
 
     el("download-json").addEventListener("click", function () {
       if (state.report) {
-        download(baseName() + "-lawbuster.json",
+        download(baseName() + "-vericite.json",
           JSON.stringify(state.report, null, 2), "application/json");
       }
     });
     el("download-md").addEventListener("click", function () {
       if (state.report) {
-        download(baseName() + "-lawbuster.md", toMarkdown(state.report), "text/markdown");
+        download(baseName() + "-vericite.md", toMarkdown(state.report), "text/markdown");
       }
     });
     el("shred").addEventListener("click", shred);

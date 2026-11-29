@@ -1,4 +1,4 @@
-# LawBuster for Word
+# Veri-Cite for Word
 
 The same checker, in a pane beside the draft. Two things this does that the
 website cannot:
@@ -51,7 +51,7 @@ Check the pane loads in a plain browser first — it is faster to debug there
 than inside Word:
 
 ```
-https://<you>.github.io/lawbuster/addin/taskpane.html
+https://<you>.github.io/vericite/addin/taskpane.html
 ```
 
 It will report that Office is missing, which is expected; what you are
@@ -76,7 +76,7 @@ Insert → My Add-ins → Shared Folder.
 Create `wef` if it isn't there, then restart Word. It appears under Insert →
 My Add-ins.
 
-Then: **Home → LawBuster → Check citations**.
+Then: **Home → Veri-Cite → Check citations**.
 
 ## What a user sees
 

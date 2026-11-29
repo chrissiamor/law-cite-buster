@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Convert Free Law Project's reporters-db into LawBuster's compact data file.
+"""Convert Free Law Project's reporters-db into Veri-Cite's compact data file.
 
-Why vendor the data instead of depending on the package: LawBuster ships with
+Why vendor the data instead of depending on the package: Veri-Cite ships with
 no required dependencies so that it runs in a browser through Pyodide, and so
 that the format checks work on a machine with no package access at all. The
 reporter table is the one piece of real-world data those offline checks need,
@@ -11,7 +11,7 @@ notice intact.
 Usage:
 
     git clone --depth 1 https://github.com/freelawproject/reporters-db
-    python tools/import_reporters.py reporters-db lawbuster/data/reporters.json
+    python tools/import_reporters.py reporters-db vericite/data/reporters.json
 
 Run it again to refresh. ``reporters.py`` falls back to its small built-in
 table if the generated file is missing, so the package never depends on this
@@ -35,7 +35,7 @@ LICENSE_NOTICE = (
 
 
 def _year(value: object) -> int | None:
-    """reporters-db stores ISO timestamps; LawBuster only needs the year."""
+    """reporters-db stores ISO timestamps; Veri-Cite only needs the year."""
     if not value:
         return None
     text = str(value)

@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from lawbuster.providers import (
+from vericite.providers import (
     Authority,
     Library,
     LookupResult,
@@ -16,8 +16,8 @@ from lawbuster.providers import (
     case_key,
     statute_key,
 )
-from lawbuster.providers.cache import FileCache
-from lawbuster.providers.corpus import CorpusProvider
+from vericite.providers.cache import FileCache
+from vericite.providers.corpus import CorpusProvider
 
 LIBRARY = os.path.join(os.path.dirname(__file__), "..", "examples", "library")
 
@@ -267,7 +267,7 @@ def _minimal_docx(path, paragraphs, footnotes=()):
 
 
 def test_docx_text_is_extracted(tmp_path):
-    from lawbuster.extract import read_text
+    from vericite.extract import read_text
 
     path = str(tmp_path / "brief.docx")
     _minimal_docx(path, ["Roe v. Wade, 410 U.S. 113 (1973)."])
@@ -278,7 +278,7 @@ def test_docx_text_is_extracted(tmp_path):
 
 def test_docx_footnotes_are_extracted(tmp_path):
     """Briefs keep many of their citations in footnotes."""
-    from lawbuster.extract import read_text
+    from vericite.extract import read_text
 
     path = str(tmp_path / "brief.docx")
     _minimal_docx(
@@ -291,7 +291,7 @@ def test_docx_footnotes_are_extracted(tmp_path):
 
 
 def test_a_bad_docx_raises_rather_than_reading_as_empty(tmp_path):
-    from lawbuster.extract import ExtractionError, read_text
+    from vericite.extract import ExtractionError, read_text
 
     path = tmp_path / "fake.docx"
     path.write_text("not a zip")
@@ -300,14 +300,14 @@ def test_a_bad_docx_raises_rather_than_reading_as_empty(tmp_path):
 
 
 def test_missing_file_raises():
-    from lawbuster.extract import ExtractionError, read_text
+    from vericite.extract import ExtractionError, read_text
 
     with pytest.raises(ExtractionError):
         read_text("/no/such/brief.docx")
 
 
 def test_legacy_doc_is_refused_clearly(tmp_path):
-    from lawbuster.extract import ExtractionError, read_text
+    from vericite.extract import ExtractionError, read_text
 
     path = tmp_path / "old.doc"
     path.write_bytes(b"\xd0\xcf")

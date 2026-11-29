@@ -53,7 +53,7 @@ wrangler deploy
 `wrangler.toml`:
 
 ```toml
-name = "lawbuster-citations"
+name = "vericite-citations"
 main = "worker.js"
 compatibility_date = "2026-01-01"
 

@@ -58,7 +58,7 @@ def check_court_known(doc: Document, ctx: CheckContext) -> Iterator[Finding]:
             subject="<document>",
             message=(
                 "Court abbreviations were not validated: courts-db is not "
-                "installed. Install it with `pip install lawbuster[citations]`."
+                "installed. Install it with `pip install vericite[citations]`."
             ),
             severity=Severity.MINOR,
         )

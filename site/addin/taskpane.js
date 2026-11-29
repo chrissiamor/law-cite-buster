@@ -1,4 +1,4 @@
-/* LawBuster Word add-in.
+/* Veri-Cite Word add-in.
  *
  * The same checker as the website, in the pane beside the draft. Two things
  * this can do that a website cannot:
@@ -24,7 +24,7 @@
 
   var PYODIDE_VERSION = "0.26.4";
   var PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v" + PYODIDE_VERSION + "/full/";
-  var WHEEL = "../vendor/lawbuster-0.7.0-py3-none-any.whl";
+  var WHEEL = "../vendor/veri_cite-0.7.0-py3-none-any.whl";
 
   var el = function (id) { return document.getElementById(id); };
 
@@ -92,12 +92,12 @@
         return window.loadPyodide({ indexURL: PYODIDE_URL });
       })
       .then(function (py) {
-        status("Installing LawBuster…");
+        status("Installing Veri-Cite…");
         return py.loadPackage("micropip").then(function () {
           return py.runPythonAsync(
             "import micropip\n" +
             "await micropip.install('" + WHEEL + "')\n" +
-            "import lawbuster.web as web\n" +
+            "import vericite.web as web\n" +
             "web.version()\n"
           ).then(function () { state.pyodide = py; return py; });
         });
@@ -315,7 +315,7 @@
     var report = state.report;
     if (!report) return;
     var lines = [
-      "LawBuster report: " + report.document,
+      "Veri-Cite report: " + report.document,
       "Verdict: " + report.verdict,
       report.counts.fail + " failed, " + report.counts.warn + " warnings, " +
         report.counts.skip + " unverified, " + report.counts.pass + " passed",

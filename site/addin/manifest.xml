@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  LawBuster Word add-in manifest.
+  Veri-Cite Word add-in manifest.
 
   Replace EVERY occurrence of YOURNAME with your GitHub username, then
   sideload this file. See site/addin/README.md.
@@ -21,13 +21,13 @@
 
   <Id>7c1e4a92-6b3d-4f08-9a51-2d8e6f4b1c73</Id>
   <Version>0.7.0.0</Version>
-  <ProviderName>LawBuster</ProviderName>
+  <ProviderName>Veri-Cite</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
-  <DisplayName DefaultValue="LawBuster" />
+  <DisplayName DefaultValue="Veri-Cite" />
   <Description DefaultValue="Checks the citations in this document without uploading it. Runs entirely on your machine." />
-  <IconUrl DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-32.png" />
-  <HighResolutionIconUrl DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-80.png" />
-  <SupportUrl DefaultValue="https://github.com/YOURNAME/lawbuster" />
+  <IconUrl DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-80.png" />
+  <SupportUrl DefaultValue="https://github.com/YOURNAME/vericite" />
 
   <!-- No AppDomains are declared on purpose. The add-in talks to nothing but
        its own origin and the CDN that serves the WebAssembly runtime; there
@@ -44,7 +44,7 @@
   </Requirements>
 
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://YOURNAME.github.io/lawbuster/addin/taskpane.html" />
+    <SourceLocation DefaultValue="https://YOURNAME.github.io/vericite/addin/taskpane.html" />
   </DefaultSettings>
 
   <!-- ReadWriteDocument rather than ReadDocument: the add-in reads the text
@@ -63,14 +63,14 @@
           </GetStarted>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
             <OfficeTab id="TabHome">
-              <Group id="LawBuster.Group">
+              <Group id="Veri-Cite.Group">
                 <Label resid="Group.Label" />
                 <Icon>
                   <bt:Image size="16" resid="Icon.16" />
                   <bt:Image size="32" resid="Icon.32" />
                   <bt:Image size="80" resid="Icon.80" />
                 </Icon>
-                <Control xsi:type="Button" id="LawBuster.Open">
+                <Control xsi:type="Button" id="Veri-Cite.Open">
                   <Label resid="Button.Label" />
                   <Supertip>
                     <Title resid="Button.Label" />
@@ -82,7 +82,7 @@
                     <bt:Image size="80" resid="Icon.80" />
                   </Icon>
                   <Action xsi:type="ShowTaskpane">
-                    <TaskpaneId>LawBuster.Taskpane</TaskpaneId>
+                    <TaskpaneId>Veri-Cite.Taskpane</TaskpaneId>
                     <SourceLocation resid="Taskpane.Url" />
                   </Action>
                 </Control>
@@ -95,22 +95,22 @@
 
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-16.png" />
-        <bt:Image id="Icon.32" DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-32.png" />
-        <bt:Image id="Icon.80" DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-80.png" />
+        <bt:Image id="Icon.16" DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-16.png" />
+        <bt:Image id="Icon.32" DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-32.png" />
+        <bt:Image id="Icon.80" DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-80.png" />
       </bt:Images>
       <bt:Urls>
-        <bt:Url id="Taskpane.Url" DefaultValue="https://YOURNAME.github.io/lawbuster/addin/taskpane.html" />
-        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://github.com/YOURNAME/lawbuster" />
+        <bt:Url id="Taskpane.Url" DefaultValue="https://YOURNAME.github.io/vericite/addin/taskpane.html" />
+        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://github.com/YOURNAME/vericite" />
       </bt:Urls>
       <bt:ShortStrings>
-        <bt:String id="Group.Label" DefaultValue="LawBuster" />
+        <bt:String id="Group.Label" DefaultValue="Veri-Cite" />
         <bt:String id="Button.Label" DefaultValue="Check citations" />
-        <bt:String id="GetStarted.Title" DefaultValue="LawBuster is ready" />
+        <bt:String id="GetStarted.Title" DefaultValue="Veri-Cite is ready" />
       </bt:ShortStrings>
       <bt:LongStrings>
         <bt:String id="Button.Tooltip" DefaultValue="Check every citation in this document. Nothing is uploaded." />
-        <bt:String id="GetStarted.Description" DefaultValue="Open the LawBuster pane from the Home tab to check this document's citations. The document is never uploaded." />
+        <bt:String id="GetStarted.Description" DefaultValue="Open the Veri-Cite pane from the Home tab to check this document's citations. The document is never uploaded." />
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

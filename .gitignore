@@ -14,8 +14,8 @@ venv/
 vendor-src/
 
 # Lookup caches hold citation results, not documents, but they are local state.
-*.lawbuster-cache.json
-.lawbuster-cache.json
+*.vericite-cache.json
+.vericite-cache.json
 
 # Never commit a document someone handed you for checking.
 *.docx
