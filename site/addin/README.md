@@ -88,8 +88,12 @@ the tool rather than helped by it.
 
 ## If you ship this
 
-The icons are placeholders — a tick in a rounded square, legible at 16px and
-no more than that. Replace them before any public listing.
+The icons are the Veri-Cite mark, generated from `site/brand/tile.svg`: a check
+inside parentheses, reversed out of a claret tile. The 16px icon is a separate
+drawing (`site/brand/favicon.svg`) that drops the parentheses, because three
+thin strokes smear together at that size. Regenerate any size with:
+
+    rsvg-convert -w 80 -h 80 ../brand/tile.svg -o icon-80.png
 
 AppSource submission needs a privacy policy URL, a support URL, and a GUID
 you control. The `configure.py` GUID is fine for sideloading but mint a

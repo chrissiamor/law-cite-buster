@@ -1,0 +1,5 @@
+# Veri-Cite — https://chrissiamor.github.io/vericite/
+User-agent: *
+Allow: /
+
+Sitemap: https://chrissiamor.github.io/vericite/sitemap.xml
