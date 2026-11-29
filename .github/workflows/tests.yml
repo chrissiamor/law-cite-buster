@@ -46,16 +46,29 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[all]" pytest pytest-cov
       - run: python -m pytest tests/ -q --cov=vericite --cov-report=term-missing
+      - name: show what actually installed
+        run: pip list | grep -Ei 'citeurl|courts|eyecite|reporters|lxml|regex|pyahocorasick|diff' || true
+
       - name: integrations are actually active
         run: |
-          python -c "
+          python - <<'PY'
           from vericite.integrations import status
           s = status()
-          print(s)
-          assert s['courts_db'], 'courts-db should be active'
-          assert s['citeurl'], 'CiteURL should be active'
-          assert s['reporters_db_data'], 'vendored reporter data should load'
-          "
+          for k, v in s.items():
+              print(f"  {k}: {v}")
+          problems = []
+          if not s["courts_db"]:
+              problems.append("courts-db inactive")
+          if not s["citeurl"]:
+              problems.append("CiteURL inactive: " + str(s.get("citeurl_error")))
+          if not s["reporters_db_data"]:
+              problems.append("vendored reporter data did not load")
+          if problems:
+              raise SystemExit("An optional integration is installed but not "
+                               "active, which means it is silently doing "
+                               "nothing:\n  " + "\n  ".join(problems))
+          print("all integrations active")
+          PY
 
   reporter-data:
     # The vendored reporter table is generated. If reporters-db has moved on,
