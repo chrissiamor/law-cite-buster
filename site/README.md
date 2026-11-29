@@ -1,6 +1,6 @@
 # Veri-Cite — the public site
 
-A static page that checks a brief's citations **without uploading it**. The
+A static page that checks a brief's citations with **nothing stored and nothing sent to a server**. The
 checker is the `vericite` Python package compiled to WebAssembly and run in
 the visitor's own browser tab.
 

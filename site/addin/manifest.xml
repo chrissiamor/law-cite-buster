@@ -24,7 +24,7 @@
   <ProviderName>Veri-Cite</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Veri-Cite" />
-  <Description DefaultValue="Checks the citations in this document without uploading it. Runs entirely on your machine." />
+  <Description DefaultValue="Checks the citations in this document: reporters, years, pincites, quotations and cross-references. Nothing is stored and nothing is sent to a server; the checks run on your machine." />
   <IconUrl DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-32.png" />
   <HighResolutionIconUrl DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-80.png" />
   <SupportUrl DefaultValue="https://github.com/chrissiamor/vericite" />
@@ -110,7 +110,7 @@
       </bt:ShortStrings>
       <bt:LongStrings>
         <bt:String id="Button.Tooltip" DefaultValue="Check every citation in this document. Nothing is uploaded." />
-        <bt:String id="GetStarted.Description" DefaultValue="Open the Veri-Cite pane from the Home tab to check this document's citations. The document is never uploaded." />
+        <bt:String id="GetStarted.Description" DefaultValue="Open the Veri-Cite pane from the Home tab to check this document's citations. Nothing is stored and nothing is sent to a server." />
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>
