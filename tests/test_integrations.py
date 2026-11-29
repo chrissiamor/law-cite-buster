@@ -247,3 +247,18 @@ def test_court_parentheticals_survive_whichever_parser_runs():
         "a district-court reporter with an appellate parenthetical must fail "
         "regardless of which parser found the citation"
     )
+
+
+def test_an_inactive_citeurl_reports_a_reason():
+    """A silent optional integration is worse than an absent one.
+
+    CI found CiteURL installed and the bridge reporting False, with the cause
+    discarded by a bare except. The reason is now recorded, so the next
+    failure of this kind is diagnosable from the status line alone.
+    """
+    s = integrations.status()
+    if not s["citeurl"]:
+        assert s.get("citeurl_error"), "an inactive bridge must say why"
+        assert ":" in s["citeurl_error"]
+    else:
+        assert "citeurl_error" not in s

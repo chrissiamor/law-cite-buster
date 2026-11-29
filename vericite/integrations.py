@@ -106,9 +106,21 @@ def court_count() -> int:
 # ---------------------------------------------------------------------------
 
 
+#: Why the CiteURL bridge is inactive, when it is. An optional integration
+#: that fails silently is worse than one that is absent: it looks installed,
+#: produces nothing, and gives no way to find out why. CI caught exactly that
+#: -- citeurl present in the environment, the bridge reporting False, and no
+#: reason recorded anywhere.
+_citeurl_error: str | None = None
+
+
 @lru_cache(maxsize=1)
 def _citator() -> Any:
-    """A CiteURL citator, or None when the package is not installed."""
+    """A CiteURL citator, or None when it is unavailable.
+
+    Records the reason on failure rather than discarding it.
+    """
+    global _citeurl_error
     try:
         # CiteURL 8.x emits a SyntaxWarning from its own source on import.
         # Suppressed here rather than globally: a project that turns warnings
@@ -117,14 +129,25 @@ def _citator() -> Any:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
             import citeurl  # type: ignore
+    except Exception as exc:
+        _citeurl_error = f"import failed: {type(exc).__name__}: {exc}"
+        return None
 
+    try:
         return citeurl.Citator()
-    except Exception:
+    except Exception as exc:
+        _citeurl_error = f"Citator() failed: {type(exc).__name__}: {exc}"
         return None
 
 
 def citeurl_available() -> bool:
     return _citator() is not None
+
+
+def citeurl_error() -> str | None:
+    """Why the CiteURL bridge is inactive, if it is."""
+    _citator()  # populate the reason
+    return _citeurl_error
 
 
 @lru_cache(maxsize=2048)
@@ -169,10 +192,13 @@ def status() -> dict[str, Any]:
     except Exception:
         eyecite = False
 
-    return {
+    status_map: dict[str, Any] = {
         "courts_db": courts_db_available(),
         "courts_db_entries": court_count(),
         "citeurl": citeurl_available(),
         "eyecite": eyecite,
         "reporters_db_data": reporter_data,
     }
+    if not status_map["citeurl"]:
+        status_map["citeurl_error"] = citeurl_error() or "not installed"
+    return status_map
