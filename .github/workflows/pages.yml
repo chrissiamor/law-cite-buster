@@ -1,0 +1,62 @@
+name: deploy site
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "lawbuster/**", "pyproject.toml", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The browser build runs the package as a wheel, so the wheel must be
+      # rebuilt from the current source or the site ships stale checks.
+      - name: build the wheel the browser loads
+        run: |
+          pip install build
+          rm -f site/vendor/*.whl
+          python -m build --wheel --outdir site/vendor
+          ls -la site/vendor
+
+      - name: point the page at the wheel it just built
+        run: |
+          python - <<'PY'
+          import glob, os, re, pathlib
+          wheel = os.path.basename(glob.glob("site/vendor/*.whl")[0])
+          p = pathlib.Path("site/app.js")
+          s = p.read_text()
+          s2 = re.sub(r'var WHEEL = "vendor/[^"]+";',
+                      f'var WHEEL = "vendor/{wheel}";', s)
+          assert s2 != s or wheel in s, "could not update the WHEEL constant"
+          p.write_text(s2)
+          print("WHEEL ->", wheel)
+          PY
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

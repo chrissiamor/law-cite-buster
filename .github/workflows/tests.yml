@@ -1,0 +1,86 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  bare:
+    # The package must work with no third-party dependencies at all: that is
+    # what lets it run in a browser through Pyodide. This job would fail if a
+    # stray import of an optional library crept into the core.
+    name: bare install (no optional deps)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e . pytest
+      - run: python -m pytest tests/ -q
+      - name: no optional library may be imported at module scope
+        run: |
+          python - <<'PY'
+          import subprocess, sys
+          blocked = ["eyecite", "courts_db", "citeurl", "rapidfuzz", "reporters_db", "pypdf"]
+          code = "import sys\n" + "".join(
+              f"sys.modules[{m!r}] = None\n" for m in blocked
+          ) + "import lawbuster, lawbuster.web, lawbuster.cli\nprint('core imports clean')\n"
+          sys.exit(subprocess.run([sys.executable, "-c", code]).returncode)
+          PY
+
+  integrations:
+    # courts-db and CiteURL are pure Python and are genuinely tested. eyecite
+    # is installed here too, which is the only place its bridge gets exercised
+    # at all -- it could not be built where this package was written.
+    name: with optional integrations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[all]" pytest pytest-cov
+      - run: python -m pytest tests/ -q --cov=lawbuster --cov-report=term-missing
+      - name: integrations are actually active
+        run: |
+          python -c "
+          from lawbuster.integrations import status
+          s = status()
+          print(s)
+          assert s['courts_db'], 'courts-db should be active'
+          assert s['citeurl'], 'CiteURL should be active'
+          assert s['reporters_db_data'], 'vendored reporter data should load'
+          "
+
+  reporter-data:
+    # The vendored reporter table is generated. If reporters-db has moved on,
+    # this tells us rather than letting the data quietly rot.
+    name: reporter data is current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: git clone --depth 1 https://github.com/freelawproject/reporters-db /tmp/rdb
+      - run: python tools/import_reporters.py /tmp/rdb /tmp/reporters.json
+      - name: report any drift
+        run: |
+          python - <<'PY'
+          import json
+          new = json.load(open("/tmp/reporters.json"))
+          old = json.load(open("lawbuster/data/reporters.json"))
+          a = {e["cite"] for e in old["editions"]}
+          b = {e["cite"] for e in new["editions"]}
+          added, gone = sorted(b - a), sorted(a - b)
+          print(f"vendored {len(a)} editions, upstream now has {len(b)}")
+          if added: print("new upstream:", added[:25])
+          if gone: print("no longer upstream:", gone[:25])
+          print("Run tools/import_reporters.py to refresh." if (added or gone)
+                else "Reporter data is current.")
+          PY
