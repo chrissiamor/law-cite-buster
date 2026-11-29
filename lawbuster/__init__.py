@@ -42,7 +42,7 @@ from .core import (
 )
 from .parse import Document, parse_document, parse_file
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "Check",

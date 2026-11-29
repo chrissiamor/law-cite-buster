@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  LawBuster Word add-in manifest.
+
+  Replace EVERY occurrence of YOURNAME with your GitHub username, then
+  sideload this file. See site/addin/README.md.
+
+  Office add-ins must be served over HTTPS. GitHub Pages provides that, so
+  the add-in is hosted from the same deployment as the website and needs no
+  separate infrastructure.
+
+  The Id must be a unique GUID. The one below is fine for sideloading; mint a
+  fresh one before submitting anywhere (python -c "import uuid;print(uuid.uuid4())").
+-->
+<OfficeApp
+  xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+  xsi:type="TaskPaneApp">
+
+  <Id>7c1e4a92-6b3d-4f08-9a51-2d8e6f4b1c73</Id>
+  <Version>0.7.0.0</Version>
+  <ProviderName>LawBuster</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="LawBuster" />
+  <Description DefaultValue="Checks the citations in this document without uploading it. Runs entirely on your machine." />
+  <IconUrl DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-80.png" />
+  <SupportUrl DefaultValue="https://github.com/YOURNAME/lawbuster" />
+
+  <!-- No AppDomains are declared on purpose. The add-in talks to nothing but
+       its own origin and the CDN that serves the WebAssembly runtime; there
+       is no endpoint here that could receive a document. -->
+
+  <Hosts>
+    <Host Name="Document" />
+  </Hosts>
+
+  <Requirements>
+    <Sets DefaultMinVersion="1.3">
+      <Set Name="WordApi" MinVersion="1.3" />
+    </Sets>
+  </Requirements>
+
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://YOURNAME.github.io/lawbuster/addin/taskpane.html" />
+  </DefaultSettings>
+
+  <!-- ReadWriteDocument rather than ReadDocument: the add-in reads the text
+       to check it, and selects the offending range so you can see it in
+       context. It never edits your text. -->
+  <Permissions>ReadWriteDocument</Permissions>
+
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="GetStarted.Title" />
+            <Description resid="GetStarted.Description" />
+            <LearnMoreUrl resid="GetStarted.LearnMoreUrl" />
+          </GetStarted>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="LawBuster.Group">
+                <Label resid="Group.Label" />
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16" />
+                  <bt:Image size="32" resid="Icon.32" />
+                  <bt:Image size="80" resid="Icon.80" />
+                </Icon>
+                <Control xsi:type="Button" id="LawBuster.Open">
+                  <Label resid="Button.Label" />
+                  <Supertip>
+                    <Title resid="Button.Label" />
+                    <Description resid="Button.Tooltip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16" />
+                    <bt:Image size="32" resid="Icon.32" />
+                    <bt:Image size="80" resid="Icon.80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>LawBuster.Taskpane</TaskpaneId>
+                    <SourceLocation resid="Taskpane.Url" />
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16" DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-16.png" />
+        <bt:Image id="Icon.32" DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-32.png" />
+        <bt:Image id="Icon.80" DefaultValue="https://YOURNAME.github.io/lawbuster/addin/icon-80.png" />
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Taskpane.Url" DefaultValue="https://YOURNAME.github.io/lawbuster/addin/taskpane.html" />
+        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://github.com/YOURNAME/lawbuster" />
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Group.Label" DefaultValue="LawBuster" />
+        <bt:String id="Button.Label" DefaultValue="Check citations" />
+        <bt:String id="GetStarted.Title" DefaultValue="LawBuster is ready" />
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Button.Tooltip" DefaultValue="Check every citation in this document. Nothing is uploaded." />
+        <bt:String id="GetStarted.Description" DefaultValue="Open the LawBuster pane from the Home tab to check this document's citations. The document is never uploaded." />
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

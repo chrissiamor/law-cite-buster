@@ -76,6 +76,24 @@ Python 3.10+. The format checks, internal-consistency checks, `.docx`
 extraction and the local law library all work with no third-party packages,
 which is what lets the whole thing run in a browser.
 
+## In Microsoft Word
+
+The website asks a lawyer to export a PDF mid-draft, which they will not do.
+`site/addin/` is an Office add-in that puts the same checker in a pane beside
+the document:
+
+- reads the draft in place, so nothing is exported or uploaded
+- every finding has **Show in document**, which selects the offending text
+- the checker runs in the pane's webview, so the draft never leaves the machine
+
+```bash
+python site/addin/configure.py <your-github-username>
+```
+
+Then enable GitHub Pages and sideload `site/addin/manifest.xml`. Full steps,
+and an honest list of what has never been run, in
+[`site/addin/README.md`](site/addin/README.md).
+
 ## Optional integrations
 
 Three bridges to the legal Python ecosystem. All optional, all degrading to

@@ -22,9 +22,8 @@ site:
 	@python -c "\
 import glob, os, re, pathlib;\
 w = os.path.basename(glob.glob('site/vendor/*.whl')[0]);\
-p = pathlib.Path('site/app.js');\
-p.write_text(re.sub(r'var WHEEL = \"vendor/[^\"]+\";', f'var WHEEL = \"vendor/{w}\";', p.read_text()));\
-print('site/app.js now loads', w)"
+[ (lambda p, pre: p.write_text(re.sub(r'var WHEEL = \"[^\"]+\";', f'var WHEEL = \"{pre}{w}\";', p.read_text())))(pathlib.Path(f), pre) for f, pre in (('site/app.js','vendor/'), ('site/addin/taskpane.js','../vendor/')) ];\
+print('site and add-in now load', w)"
 
 serve: site
 	@echo "http://localhost:8000  (the page must be served, not opened as a file)"

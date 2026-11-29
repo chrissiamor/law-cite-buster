@@ -38,13 +38,29 @@ jobs:
           python - <<'PY'
           import glob, os, re, pathlib
           wheel = os.path.basename(glob.glob("site/vendor/*.whl")[0])
-          p = pathlib.Path("site/app.js")
-          s = p.read_text()
-          s2 = re.sub(r'var WHEEL = "vendor/[^"]+";',
-                      f'var WHEEL = "vendor/{wheel}";', s)
-          assert s2 != s or wheel in s, "could not update the WHEEL constant"
-          p.write_text(s2)
-          print("WHEEL ->", wheel)
+          # Both pages load the wheel, at different relative depths.
+          for path, prefix in (("site/app.js", "vendor/"),
+                               ("site/addin/taskpane.js", "../vendor/")):
+              p = pathlib.Path(path)
+              s = p.read_text()
+              s2 = re.sub(r'var WHEEL = "[^"]+";',
+                          f'var WHEEL = "{prefix}{wheel}";', s)
+              assert 'var WHEEL' in s2, f"no WHEEL constant in {path}"
+              p.write_text(s2)
+              print(path, "->", prefix + wheel)
+          PY
+
+      - name: check the add-in manifest is configured
+        run: |
+          python - <<'PY'
+          import pathlib
+          m = pathlib.Path("site/addin/manifest.xml").read_text()
+          if "YOURNAME" in m:
+              print("::warning::site/addin/manifest.xml still has YOURNAME "
+                    "placeholders. Run `python site/addin/configure.py <user>` "
+                    "or Word cannot load the add-in.")
+          else:
+              print("add-in manifest is configured")
           PY
 
       - uses: actions/upload-pages-artifact@v3
