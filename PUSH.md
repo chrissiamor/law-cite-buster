@@ -1,58 +1,82 @@
 # Pushing this to GitHub
 
-The repo is complete: 10 commits, clean tree, tests green. Two ways to get it up.
+The repo is complete: 12 commits, clean tree, tests green.
 
-## If you want me to do it
+## One step for you, then I can take over
 
-Connect GitHub at claude.ai → Settings → Connectors, then say "push it".
-I'll create the repo and push. Right now `gh` reports no linked account.
+My GitHub credential in this session is scoped to repositories already
+configured for it, so I can push to a repo that exists but cannot create one.
+Make an **empty** repo — no README, no .gitignore, no licence, or the first
+push will conflict:
 
-## If you'd rather do it yourself
+```
+https://github.com/new
+  Name:        lawbuster
+  Visibility:  your call — see the note below
+  Initialize:  nothing. No README, no .gitignore, no licence.
+```
+
+Then tell me "it's created" and I'll attach and push the whole history.
+
+## Or do it yourself
 
 ```bash
-tar xzf lawbuster-repo-0.6.0.tar.gz
+tar xzf lawbuster-repo-0.7.0.tar.gz
 cd lawbuster-repo
-
-gh repo create lawbuster --public --source=. --push
-# or, without the gh CLI:
-#   git remote add origin git@github.com:<you>/lawbuster.git
-#   git push -u origin main
+git remote add origin git@github.com:chrissiamor/lawbuster.git
+git push -u origin main
 ```
 
-Nothing is staged or half-committed — `git log` should show 10 commits and
-`git status` should be clean.
+## Public or private?
 
-## Turning the site on
+I left this to you deliberately, because you asked about monetising it and
+publishing is hard to undo — forks and archives outlive a visibility change.
 
-Settings → Pages → Source: **GitHub Actions**. The workflow in
-`.github/workflows/pages.yml` runs on push, rebuilds the wheel from source
-and deploys `site/`. Your site lands at
-`https://<you>.github.io/lawbuster/`.
+The tension: **GitHub Pages needs a public repo on the free plan.** Pages is
+what hosts the website and, more importantly, the Word add-in, which must be
+served over HTTPS from a fixed URL. So:
 
-The wheel is deliberately **not** committed — it's a build artifact, and a
-stale one would mean the page ships checks that no longer match the code. CI
-rebuilds it. To run the site locally:
+- **Public** — Pages works, the add-in can be sideloaded, and open-source
+  credibility is the open-core play I'd argue for anyway.
+- **Private** — nothing is disclosed, but you need GitHub Pro/Team for Pages,
+  or another HTTPS host for `site/`.
+
+Start private if you're unsure. Flipping to public later costs nothing;
+flipping back doesn't really work.
+
+## After the push
+
+**1. Turn on Pages** — Settings → Pages → Source: **GitHub Actions**. The
+workflow rebuilds the wheel from source and deploys `site/`. Lands at
+`https://chrissiamor.github.io/lawbuster/`.
+
+**2. Configure the Word add-in**
 
 ```bash
-pip install build
-make serve        # builds the wheel, serves on :8000
+python site/addin/configure.py chrissiamor
+git commit -am "Point the add-in at Pages" && git push
 ```
 
-It has to be *served*, not opened as a `file://` URL, because `micropip`
-fetches the wheel over HTTP.
+Then sideload `site/addin/manifest.xml` — steps per platform are in
+`site/addin/README.md`.
 
-## First things to check once CI runs
+**3. Watch the first CI run.** Four things in this repo have never been
+executed anywhere, and CI is their first real test:
 
-Three things in this repo have never been executed anywhere, and the first
-CI run is where they get their first real test:
-
-1. **The eyecite bridge.** CI installs it; this machine couldn't build its C
-   extensions. If `parse.py`'s eyecite path is wrong, the integrations job
-   is where you'll see it.
-2. **Pyodide and pdf.js.** No CDN access here. `make serve`, then open the
-   page and press "try a sample brief".
-3. **The CourtListener and eCFR backends.** Written against documented APIs,
-   never called. `site/proxy/README.md` has the deployment steps.
+| What | Where it first runs |
+|---|---|
+| The eyecite bridge | CI `integrations` job — its C deps wouldn't build locally |
+| Pyodide + pdf.js | `make serve`, then press "try a sample brief" |
+| The Word add-in | Sideload and press Check citations |
+| CourtListener / eCFR backends | `site/proxy/README.md` |
 
 Everything else — 238 tests with integrations installed, 216 plus 22 skips
 bare — has actually run.
+
+## Local checks before you push
+
+```bash
+make test        # 216 pass, 22 skip
+make test-all    # 238 pass
+make serve       # builds the wheel, serves the site on :8000
+```
