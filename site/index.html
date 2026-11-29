@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Veri-Cite — check a brief's citations without uploading it</title>
-<meta name="description" content="Free citation checker for legal briefs. Verifies reporters, years, pincites, quotations and cross-references entirely inside your browser — the document is never uploaded. Word add-in included." />
+<title>Veri-Cite — free citation checker for legal briefs</title>
+<meta name="description" content="Free citation checker for legal briefs. Upload a PDF or Word file to verify reporters, years, pincites, quotations and cross-references. Nothing is stored." />
 
 <link rel="canonical" href="https://chrissiamor.github.io/vericite/" />
 <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -16,16 +16,16 @@
 
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Veri-Cite" />
-<meta property="og:title" content="Veri-Cite — check a brief's citations without uploading it" />
-<meta property="og:description" content="Reporter, year, pincite, quotation and cross-reference checks, run entirely inside your browser. The document never leaves the tab." />
+<meta property="og:title" content="Veri-Cite — upload a brief, check every citation" />
+<meta property="og:description" content="Reporters, years, pincites, quotations and cross-references, checked in seconds. Nothing is stored — your file is processed in your own browser." />
 <meta property="og:url" content="https://chrissiamor.github.io/vericite/" />
 <meta property="og:image" content="https://chrissiamor.github.io/vericite/brand/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Veri-Cite: check a brief's citations without uploading it." />
+<meta property="og:image:alt" content="Veri-Cite: upload a brief, check every citation, nothing is stored." />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Veri-Cite — check a brief's citations without uploading it" />
-<meta name="twitter:description" content="Reporter, year, pincite, quotation and cross-reference checks, run entirely inside your browser." />
+<meta name="twitter:title" content="Veri-Cite — upload a brief, check every citation" />
+<meta name="twitter:description" content="Reporters, years, pincites, quotations and cross-references, checked in seconds. Nothing is stored." />
 <meta name="twitter:image" content="https://chrissiamor.github.io/vericite/brand/og-image.png" />
 <!--
   Content Security Policy pinned to the two CDNs the page needs, with
@@ -40,7 +40,7 @@
   than a promise, so widening it should be a visible edit.
     ... connect-src 'self' https://cdn.jsdelivr.net https://your-worker.workers.dev; ...
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net 'sha256-chu3Il8SuCRAm+EX8UWecS+H0GnXGzsm0E90VQNOYq0='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net 'sha256-OLvPLe6zqGueRx0sbjQOodvUdmcnwMIfy4r8sTvW/xo='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self'; base-uri 'none'; form-action 'none'" />
 <link rel="stylesheet" href="style.css" />
 <script type="application/ld+json">
 {
@@ -51,7 +51,7 @@
   "applicationCategory": "BusinessApplication",
   "applicationSubCategory": "Legal citation checking",
   "operatingSystem": "Any web browser; Microsoft Word (add-in)",
-  "description": "Veri-Cite runs mechanical checks on the citations in a legal brief: whether the reporter exists, whether that series was publishing in the year given, whether a pincite can fall inside the opinion, whether quotations are attributed to the right authority, and whether cross-references resolve. Every check runs inside the browser tab, so the document is never uploaded. Veri-Cite does not tell you whether an authority supports the point it is cited for, and it is not a citator.",
+  "description": "Veri-Cite runs mechanical checks on the citations in a legal brief: whether the reporter exists, whether that series was publishing in the year given, whether a pincite can fall inside the opinion, whether quotations are attributed to the right authority, and whether cross-references resolve. Nothing is stored: every check runs inside the browser tab, so the file is never sent to a server and nothing is retained after the tab closes. Veri-Cite does not tell you whether an authority supports the point it is cited for, and it is not a citator.",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "license": "https://opensource.org/licenses/MIT",
@@ -64,7 +64,7 @@
     "Internal cross-reference resolution",
     "Curated negative-treatment alerts for overruled decisions",
     "Microsoft Word task-pane add-in",
-    "Browser-only processing: no upload, no retention"
+    "Processed in your own browser: nothing stored, nothing sent to a server"
   ],
   "privacyPolicy": "https://chrissiamor.github.io/vericite/#privacy"
 }
@@ -101,7 +101,7 @@
 <main id="main" class="wrap">
 
   <section class="intro">
-    <h1>Check a brief&#8217;s citations without uploading it</h1>
+    <h1>Upload a brief. Check every citation. Nothing is stored.</h1>
     <p>
       Drop in a brief and this page will check every citation it can:
       whether the reporter exists, whether that series was publishing in the
@@ -210,11 +210,12 @@
   </section>
 
   <section class="panel privacy-detail" id="privacy">
-    <h2>Why nothing is uploaded</h2>
+    <h2>What happens to your file</h2>
     <p>
-      The checker is a Python package compiled to WebAssembly and run inside
-      this tab. Your file is read by the browser, parsed in page memory, and
-      discarded when you close the tab or press
+      Nothing is stored. The checker is a Python package compiled to
+      WebAssembly and run inside this tab, so your file is read by the
+      browser, parsed in page memory, and discarded when you close the tab
+      or press
       <em>Clear and forget this document</em>. There is no account, no
       database and no server-side log, because there is no server that ever
       receives the file.
