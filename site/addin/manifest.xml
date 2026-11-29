@@ -2,7 +2,7 @@
 <!--
   Veri-Cite Word add-in manifest.
 
-  Replace EVERY occurrence of YOURNAME with your GitHub username, then
+  Replace EVERY occurrence of chrissiamor with your GitHub username, then
   sideload this file. See site/addin/README.md.
 
   Office add-ins must be served over HTTPS. GitHub Pages provides that, so
@@ -19,15 +19,15 @@
   xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
   xsi:type="TaskPaneApp">
 
-  <Id>7c1e4a92-6b3d-4f08-9a51-2d8e6f4b1c73</Id>
+  <Id>35161581-e541-42c2-887e-45bc8d358336</Id>
   <Version>0.7.0.0</Version>
   <ProviderName>Veri-Cite</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Veri-Cite" />
   <Description DefaultValue="Checks the citations in this document without uploading it. Runs entirely on your machine." />
-  <IconUrl DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-32.png" />
-  <HighResolutionIconUrl DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-80.png" />
-  <SupportUrl DefaultValue="https://github.com/YOURNAME/vericite" />
+  <IconUrl DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-80.png" />
+  <SupportUrl DefaultValue="https://github.com/chrissiamor/vericite" />
 
   <!-- No AppDomains are declared on purpose. The add-in talks to nothing but
        its own origin and the CDN that serves the WebAssembly runtime; there
@@ -44,7 +44,7 @@
   </Requirements>
 
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://YOURNAME.github.io/vericite/addin/taskpane.html" />
+    <SourceLocation DefaultValue="https://chrissiamor.github.io/vericite/addin/taskpane.html" />
   </DefaultSettings>
 
   <!-- ReadWriteDocument rather than ReadDocument: the add-in reads the text
@@ -95,13 +95,13 @@
 
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-16.png" />
-        <bt:Image id="Icon.32" DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-32.png" />
-        <bt:Image id="Icon.80" DefaultValue="https://YOURNAME.github.io/vericite/addin/icon-80.png" />
+        <bt:Image id="Icon.16" DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-16.png" />
+        <bt:Image id="Icon.32" DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-32.png" />
+        <bt:Image id="Icon.80" DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-80.png" />
       </bt:Images>
       <bt:Urls>
-        <bt:Url id="Taskpane.Url" DefaultValue="https://YOURNAME.github.io/vericite/addin/taskpane.html" />
-        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://github.com/YOURNAME/vericite" />
+        <bt:Url id="Taskpane.Url" DefaultValue="https://chrissiamor.github.io/vericite/addin/taskpane.html" />
+        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://github.com/chrissiamor/vericite" />
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="Group.Label" DefaultValue="Veri-Cite" />
