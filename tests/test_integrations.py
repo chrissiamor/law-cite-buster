@@ -35,7 +35,13 @@ def outcomes(report, check):
 def test_status_reports_what_is_installed():
     s = integrations.status()
     assert set(s) >= {"courts_db", "citeurl", "eyecite", "reporters_db_data"}
-    assert all(isinstance(v, (bool, int)) for v in s.values())
+    for key in ("courts_db", "citeurl", "eyecite", "reporters_db_data"):
+        assert isinstance(s[key], bool), key
+    assert isinstance(s["courts_db_entries"], int)
+    # Diagnostic keys are strings and appear only when something is inactive.
+    if "citeurl_error" in s:
+        assert isinstance(s["citeurl_error"], str)
+        assert s["citeurl"] is False
 
 
 def test_no_optional_library_is_ever_required():
