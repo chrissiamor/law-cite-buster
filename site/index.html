@@ -41,7 +41,6 @@
     ... connect-src 'self' https://cdn.jsdelivr.net https://your-worker.workers.dev; ...
 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net 'sha256-OLvPLe6zqGueRx0sbjQOodvUdmcnwMIfy4r8sTvW/xo='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self'; base-uri 'none'; form-action 'none'" />
-<link rel="stylesheet" href="style.css" />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -69,185 +68,478 @@
   "privacyPolicy": "https://chrissiamor.github.io/vericite/#privacy"
 }
 </script>
+<style>
+/* Self-hosted and subset to Latin. A page that tells you to open the Network
+   tab should not be calling a third party for its typefaces. OFL licences are
+   in fonts/. */
+@font-face{font-family:Spectral;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/spectral-400.woff) format("woff")}
+@font-face{font-family:Spectral;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/spectral-500.woff) format("woff")}
+@font-face{font-family:Spectral;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/spectral-600.woff) format("woff")}
+@font-face{font-family:Spectral;font-style:italic;font-weight:400;font-display:swap;src:url(fonts/spectral-400i.woff) format("woff")}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:100 700;font-display:swap;src:url(fonts/plexsans-var.woff) format("woff")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/plexmono-400.woff) format("woff")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/plexmono-500.woff) format("woff")}
+</style>
+<style>
+:root{
+  --paper:#ffffff; --mist:#f4f4f2; --ink:#0a0a0a; --body:#52514c;
+  --quiet:#86847e; --rule:#e2e1dd; --rule-firm:#c9c7c1;
+  --claret:#8e1f2f; --claret-wash:#fbf2f3;
+  --seal:#1f4b63; --seal-wash:#eef4f7;
+  --moss:#2e5a32; --moss-wash:#f0f5f0;
+  --amber:#8a5a12; --amber-wash:#fbf5ea;
+  --serif:"Spectral",Georgia,serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --measure:62ch;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#111110; --mist:#1a1a18; --ink:#f2f1ed; --body:#b3b1aa;
+    --quiet:#807e78; --rule:#2b2b28; --rule-firm:#3d3c38;
+    --claret:#e78b94; --claret-wash:#2a1518;
+    --seal:#8dbdd6; --seal-wash:#13242c;
+    --moss:#9ac79e; --moss-wash:#162317;
+    --amber:#dcae63; --amber-wash:#2a2112;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--body);
+  font:400 16.5px/1.6 var(--sans); font-feature-settings:"ss01";
+}
+h1,h2,h3{margin:0; color:var(--ink); font-weight:400; line-height:1.15}
+p{margin:0 0 1rem}
+p:last-child{margin-bottom:0}
+a{color:var(--seal); text-decoration:none; border-bottom:1px solid currentColor}
+a:hover{color:var(--ink)}
+:focus-visible{outline:2px solid var(--seal); outline-offset:3px}
+.wrap{width:100%; max-width:1000px; margin:0 auto; padding:0 28px}
+.skip{position:absolute; left:-9999px}
+.skip:focus{left:14px; top:14px; background:var(--paper); padding:10px 14px; z-index:9}
+
+/* ---- masthead ---- */
+.masthead{border-bottom:1px solid var(--rule)}
+.masthead .wrap{display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:62px}
+.wordmark{display:flex; align-items:center; gap:7px; font:500 20px/1 var(--serif); color:var(--ink); letter-spacing:-.015em; border:0}
+.wordmark em{font-style:normal; color:var(--claret)}
+.wordmark svg{display:block; width:28px; height:28px; flex:none}
+.mast-right{display:flex; align-items:center; gap:22px}
+.mast-link{font-size:14px; border:0; color:var(--body)}
+.mast-link:hover{color:var(--ink)}
+.memo{
+  margin:18px 0 0; padding-left:14px; border-left:2px solid var(--rule-firm);
+  font-size:13.5px; line-height:1.55; color:var(--quiet);
+}
+.memo[data-state=ok]{border-left-color:var(--moss)}
+.memo[data-state=ok] b{color:var(--moss); font-weight:500}
+.memo[data-state=warn]{border-left-color:var(--amber); color:var(--amber)}
+
+/* ---- hero ---- */
+.hero{padding:84px 0 0; max-width:660px; margin:0 auto}
+.sr-only{
+  position:absolute; width:1px; height:1px; margin:-1px; padding:0;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+/* ---- drop ---- */
+.drop{
+  border:1px dashed var(--rule-firm); background:var(--mist);
+  padding:52px 32px; text-align:center; cursor:pointer;
+  transition:border-color .12s, background .12s;
+}
+.drop:hover,.drop:focus-visible{border-color:var(--seal)}
+.drop.over{border-color:var(--seal); background:var(--seal-wash)}
+.drop-h{font:500 22px/1.3 var(--sans); color:var(--ink); margin-bottom:5px}
+.drop-sub{font-size:13.5px; color:var(--quiet); margin-bottom:18px}
+.btn{
+  font:450 15px/1 var(--sans); cursor:pointer; padding:11px 20px;
+  border:1px solid var(--ink); background:var(--ink); color:var(--paper);
+  border-radius:2px;
+}
+.btn:hover{background:transparent; color:var(--ink)}
+.btn.ghost{background:transparent; color:var(--ink); border-color:var(--rule-firm)}
+.btn.ghost:hover{border-color:var(--ink)}
+.btn.warn{background:transparent; color:var(--claret); border-color:var(--claret)}
+.drop-alt{font-size:13.5px; color:var(--quiet); margin:16px 0 0}
+.linkish{background:none; border:0; border-bottom:1px solid currentColor; padding:0; font:inherit; color:var(--seal); cursor:pointer}
+.linkish:hover{color:var(--ink)}
+
+/* ---- status ---- */
+.status{margin:30px 0 0; padding:14px 16px; background:var(--mist); font-size:15px}
+.status.err{background:var(--claret-wash); color:var(--claret)}
+.status .track{height:2px; background:var(--rule); margin-top:11px}
+.status .track i{display:block; height:100%; background:var(--seal); width:0; transition:width .3s}
+
+/* ---- results ---- */
+.results{padding:40px 0 0}
+.verdict{display:flex; align-items:flex-end; justify-content:space-between; gap:28px; flex-wrap:wrap; padding-bottom:18px; border-bottom:2px solid var(--ink)}
+.v-word{font:500 clamp(30px,4vw,44px)/1 var(--serif); letter-spacing:-.02em; color:var(--ink)}
+.verdict[data-v=BUSTED] .v-word{color:var(--claret)}
+.verdict[data-v=QUESTIONABLE] .v-word{color:var(--amber)}
+.verdict[data-v=CLEAN] .v-word{color:var(--moss)}
+.v-doc{font:400 13px/1.4 var(--mono); color:var(--quiet); margin-top:8px}
+.tallies{display:flex; gap:26px; margin:0}
+.tallies div{text-align:right}
+.tallies dt{font-size:12px; color:var(--quiet)}
+.tallies dd{margin:2px 0 0; font:500 24px/1 var(--mono)}
+.t-fail{color:var(--claret)} .t-warn{color:var(--amber)} .t-skip{color:var(--quiet)} .t-pass{color:var(--moss)}
+
+.note{margin:22px 0 0; padding:16px 18px; background:var(--mist); font-size:14.5px; line-height:1.55}
+.note h3{font:500 14px/1.3 var(--sans); margin-bottom:6px}
+.note.sent{background:var(--seal-wash)}
+.note pre{font:400 12.5px/1.75 var(--mono); margin:10px 0 0; max-height:170px; overflow:auto; color:var(--body)}
+
+.panel{margin-top:34px}
+.panel-top{display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--rule); margin-bottom:4px}
+.panel-top h2{font:500 19px/1.2 var(--serif)}
+.chips{display:flex; gap:6px; flex-wrap:wrap}
+.chip-btn{font:450 12.5px/1 var(--sans); padding:6px 12px; border:1px solid var(--rule-firm); background:transparent; color:var(--body); cursor:pointer; border-radius:2px}
+.chip-btn:hover{border-color:var(--ink); color:var(--ink)}
+.chip-btn[aria-pressed=true]{background:var(--ink); border-color:var(--ink); color:var(--paper)}
+
+.findings{list-style:none; margin:0; padding:0}
+.findings li{padding:18px 0; border-bottom:1px solid var(--rule); display:grid; grid-template-columns:76px 1fr; gap:20px}
+.f-mark{font:500 12px/1.6 var(--mono)}
+.f-mark.fail{color:var(--claret)} .f-mark.warn{color:var(--amber)}
+.f-mark.skip{color:var(--quiet)} .f-mark.pass{color:var(--moss)}
+.f-check{display:block; font-size:11px; color:var(--quiet); margin-top:3px}
+.f-subject{font:500 16px/1.35 var(--mono); color:var(--ink); margin:0 0 5px; word-break:break-word}
+.f-msg{margin:0; font-size:15px; max-width:var(--measure)}
+.f-fix{margin:9px 0 0; font-size:14px; color:var(--seal); padding-left:13px; border-left:2px solid var(--seal); max-width:var(--measure)}
+.f-line{font-size:11px; color:var(--quiet)}
+.empty{font-size:15px; color:var(--quiet); padding:18px 0}
+
+.matrix-scroll{overflow-x:auto}
+table.matrix{border-collapse:collapse; font:400 12.5px/1 var(--mono); margin-top:6px}
+table.matrix th,table.matrix td{padding:5px 6px; text-align:center}
+table.matrix thead th{color:var(--quiet); font-weight:400; cursor:help}
+table.matrix th.rl{text-align:left; font-weight:400; white-space:nowrap; max-width:300px; overflow:hidden; text-overflow:ellipsis; padding-right:16px; position:sticky; left:0; background:var(--paper)}
+tbody tr[data-v=fail] .rl{color:var(--claret)} tbody tr[data-v=warn] .rl{color:var(--amber)}
+tbody tr[data-v=skip] .rl{color:var(--quiet)} tbody tr[data-v=pass] .rl{color:var(--moss)}
+.c-fail{color:var(--claret); font-weight:500} .c-warn{color:var(--amber)}
+.c-skip{color:var(--quiet)} .c-pass{color:var(--moss)} .c-na{color:var(--rule-firm)}
+.legend{list-style:none; display:flex; flex-wrap:wrap; gap:5px 16px; margin:14px 0 0; padding:0; font-size:12px; color:var(--quiet)}
+.legend code{font-family:var(--mono); color:var(--body)}
+.acts{display:flex; gap:10px; flex-wrap:wrap; margin-top:30px}
+
+/* ---- tabs ---- */
+.info{margin:84px 0 0; border-top:1px solid var(--rule)}
+.tablist{display:flex; gap:0; flex-wrap:wrap; margin:0; border-bottom:1px solid var(--rule)}
+.tab{
+  font:450 15px/1 var(--sans); background:none; border:0; cursor:pointer;
+  padding:18px 0; margin-right:30px; color:var(--quiet);
+  border-bottom:2px solid transparent; margin-bottom:-1px;
+}
+.tab:hover{color:var(--ink); border-bottom-color:var(--rule-firm)}
+.tab[aria-selected=true]{color:var(--ink); border-bottom-color:var(--claret)}
+/* Closed is the resting state, so the labels have to read as controls. */
+.tab[aria-selected=false]{color:var(--body)}
+.tabpanel{padding:34px 0 0}
+.tabpanel[hidden]{display:none}
+.cols{display:grid; grid-template-columns:1fr 1fr; gap:40px}
+.tabpanel h3{font:500 17px/1.25 var(--serif); margin-bottom:10px}
+.tabpanel p{max-width:var(--measure); font-size:15.5px}
+.ckl{list-style:none; margin:0; padding:0}
+.ckl li{display:grid; grid-template-columns:22px 1fr; gap:10px; padding:9px 0; border-bottom:1px solid var(--rule); font-size:15px}
+.ckl li:last-child{border-bottom:0}
+.ckl .y{color:var(--moss); font-family:var(--mono); font-size:13px}
+.ckl .n{color:var(--quiet); font-family:var(--mono); font-size:13px}
+.ckl b{color:var(--ink); font-weight:500; font-family:var(--mono); font-size:13.5px}
+.steps{margin:0; padding-left:22px; font-size:15px}
+.steps li{padding:6px 0}
+.steps code,.inline-code{font:400 13px/1.5 var(--mono); background:var(--mist); padding:2px 6px}
+.opt{border-top:1px solid var(--rule); padding-top:20px; margin-top:26px}
+.opt-row{display:grid; grid-template-columns:20px 1fr; gap:12px; align-items:start}
+.opt-row input{margin-top:4px; width:15px; height:15px}
+.opt-row b{display:block; color:var(--ink); font-weight:500; font-size:15px}
+.opt-note{font-size:14px; color:var(--quiet); line-height:1.55; margin-top:3px}
+.opt-status{margin:12px 0 0; padding:10px 12px; font-size:14px; background:var(--moss-wash); color:var(--moss)}
+.opt-status.err{background:var(--claret-wash); color:var(--claret)}
+pre.sample{font:400 12px/1.7 var(--mono); background:var(--mist); padding:13px 15px; overflow-x:auto; margin:12px 0 0; color:var(--body)}
+#catalogue table{border-collapse:collapse; width:100%; font-size:14px; margin-top:16px}
+#catalogue th,#catalogue td{text-align:left; padding:8px 10px 8px 0; border-bottom:1px solid var(--rule); vertical-align:top}
+#catalogue th{font:500 12.5px/1.3 var(--sans); color:var(--quiet)}
+#catalogue code{font:400 12.5px/1.4 var(--mono); color:var(--ink)}
+.tag{font:400 11.5px/1 var(--mono); padding:3px 7px; white-space:nowrap; background:var(--mist); color:var(--quiet)}
+.tag.here{background:var(--moss-wash); color:var(--moss)}
+
+footer{margin-top:80px; border-top:1px solid var(--rule); padding:22px 0 56px; font-size:13.5px; color:var(--quiet)}
+footer p{max-width:70ch; margin-bottom:8px}
+
+@media (max-width:860px){
+  .cols{grid-template-columns:1fr; gap:40px}
+  .hero{padding-top:52px}
+  .findings li{grid-template-columns:1fr; gap:8px}
+  .tallies{gap:18px} .tallies div{text-align:left}
+  .verdict{align-items:flex-start}
+  table.matrix th.rl{max-width:160px}
+  .acts .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
-
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top">
+<header class="masthead">
   <div class="wrap">
-    <div class="brand">
-      <svg class="mark" viewBox="0 0 64 64" role="img" aria-label="Veri-Cite">
-        <title>Veri-Cite</title>
-        <rect width="64" height="64" rx="12" fill="#8e1f2f"/>
-        <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 11 C15.5 22, 15.5 42, 21 53" stroke-width="4"/>
-          <path d="M43 11 C48.5 22, 48.5 42, 43 53" stroke-width="4"/>
-          <path d="M24.5 33 L30 39.5 L40 25.5" stroke-width="5.6"/>
-        </g>
-      </svg>
-      <div>
-        <p class="brand-name">Veri<span>&#8209;</span>Cite</p>
-        <p class="tagline">Mechanical checks on the citations in a brief</p>
-      </div>
+    <a class="wordmark" href="#main" aria-label="Veri-Cite"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="var(--claret)"/><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11 C15.5 22, 15.5 42, 21 53" stroke-width="4"/><path d="M43 11 C48.5 22, 48.5 42, 43 53" stroke-width="4"/><path d="M24.5 33 L30 39.5 L40 25.5" stroke-width="5.6"/></g></svg><span>Veri<em>&#8209;</em>Cite</span></a>
+    <div class="mast-right">
+      <button type="button" class="mast-link linkish" id="go-word" style="border-bottom-color:var(--rule-firm)">Install in Word</button>
     </div>
-    <p class="badge" id="privacy-badge" data-state="pending">
-      <span class="dot" aria-hidden="true"></span>
-      <span id="privacy-badge-text">Checking where your file goes…</span>
-    </p>
   </div>
 </header>
 
-<main id="main" class="wrap">
+<main id="main">
+<section class="hero wrap">
+  <h1 class="sr-only">Veri-Cite: upload a brief and check every citation. Nothing is stored.</h1>
 
-  <section class="intro">
-    <h1>Upload a brief. Check every citation. Nothing is stored.</h1>
-    <p>
-      Drop in a brief and this page will check every citation it can:
-      whether the reporter exists, whether that series was publishing in the
-      year given, whether a pincite could fall inside the opinion, whether
-      the document contradicts itself, and whether its cross-references
-      resolve.
-    </p>
-    <p class="muted">
-      It does <strong>not</strong> tell you whether an authority supports the
-      point it is cited for. No tool can. A clean report is not a substitute
-      for reading the cases, and it does not replace a citator.
-    </p>
-  </section>
-
-  <section id="drop" class="drop" tabindex="0" role="button"
-           aria-describedby="drop-help">
+  <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="drop-sub">
     <input type="file" id="file" accept=".pdf,.docx,.txt,.md" hidden />
-    <p class="drop-title">Choose a file, or drop one here</p>
-    <p id="drop-help" class="drop-help">PDF, Word (.docx), or plain text · processed in this tab</p>
-    <button type="button" id="browse" class="primary">Choose file</button>
-    <p class="drop-or">or <button type="button" id="try-sample" class="linklike">try a sample brief with planted errors</button></p>
-  </section>
+    <p class="drop-h">Drop a brief here</p>
+    <p class="drop-sub" id="drop-sub">PDF, Word or plain text &mdash; nothing is stored</p>
+    <button type="button" class="btn" id="browse">Choose a file</button>
+    <p class="drop-alt">or <button type="button" class="linkish" id="try-sample">run a sample brief with planted errors</button></p>
+  </div>
 
-  <details class="options" id="options">
-    <summary>More checks <span class="muted small">— optional, both off by default</span></summary>
+  <p class="memo" id="privacy-badge" data-state="pending">
+    <span id="privacy-badge-text">Checking where your file goes&#8230;</span>
+  </p>
 
-    <div class="option">
-      <label class="opt-row">
+  <div id="status" class="status" hidden aria-live="polite"></div>
+</section>
+
+<section class="results wrap" id="results" hidden>
+  <div class="verdict" id="verdict">
+    <div>
+      <div class="v-word" id="verdict-word">&mdash;</div>
+      <div class="v-doc" id="verdict-doc"></div>
+    </div>
+    <dl class="tallies" id="tallies"></dl>
+  </div>
+
+  <div class="note" id="unverified-notice" hidden>
+    <h3>What was not checked</h3>
+    <p id="unverified-text"></p>
+  </div>
+
+  <div class="note sent" id="sent-notice" hidden>
+    <h3>What left your browser</h3>
+    <p id="sent-text"></p>
+    <pre id="sent-list"></pre>
+  </div>
+
+  <div class="panel">
+    <div class="panel-top">
+      <h2 id="findings-heading">Problems found</h2>
+      <div class="chips" id="filters" role="group" aria-label="Filter findings"></div>
+    </div>
+    <ol class="findings" id="findings"></ol>
+    <p class="empty" id="findings-empty" hidden></p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-top">
+      <h2>Every citation at a glance</h2>
+      <p style="font-size:13px;color:var(--quiet);margin:0">A row turns red if anything on it failed</p>
+    </div>
+    <div class="matrix-scroll"><table class="matrix" id="matrix"></table></div>
+    <ul class="legend" id="legend"></ul>
+  </div>
+
+  <div class="acts">
+    <button type="button" class="btn ghost" id="download-json">Download JSON</button>
+    <button type="button" class="btn ghost" id="download-md">Download report</button>
+    <button type="button" class="btn warn" id="shred">Clear and forget this document</button>
+  </div>
+</section>
+
+<section class="info wrap">
+  <div class="tablist" role="tablist" aria-label="About Veri-Cite">
+    <button class="tab" role="tab" id="tab-checks" aria-controls="p-checks" aria-selected="false">What it checks</button>
+    <button class="tab" role="tab" id="tab-word" aria-controls="p-word" aria-selected="false">Install in Word</button>
+    <button class="tab" role="tab" id="tab-privacy" aria-controls="p-privacy" aria-selected="false">Privacy</button>
+    <button class="tab" role="tab" id="tab-limits" aria-controls="p-limits" aria-selected="false">Limits</button>
+  </div>
+
+  <div class="tabpanel" role="tabpanel" id="p-checks" aria-labelledby="tab-checks" hidden>
+    <div class="cols">
+      <div>
+        <h3>Runs here, with nothing else</h3>
+        <ul class="ckl">
+          <li><span class="y">yes</span><span><b>reporter_known</b> &mdash; the abbreviation is one of 1,338 real reporter series</span></li>
+          <li><span class="y">yes</span><span><b>series_year_consistent</b> &mdash; that series was publishing that year</span></li>
+          <li><span class="y">yes</span><span><b>volume_plausible</b> &mdash; the volume number exists</span></li>
+          <li><span class="y">yes</span><span><b>court_reporter_consistent</b> &mdash; a district court is not in a circuit reporter</span></li>
+          <li><span class="y">yes</span><span><b>pincite_sane</b> &mdash; the pincite is not before page one</span></li>
+          <li><span class="y">yes</span><span><b>citation_consistency</b> &mdash; one citation, one case, throughout</span></li>
+          <li><span class="y">yes</span><span><b>short_form_antecedent</b> &mdash; every <em>id.</em> has something before it</span></li>
+          <li><span class="y">yes</span><span><b>cross_refs_resolve</b> &mdash; internal references point somewhere real</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Needs a law library</h3>
+        <ul class="ckl">
+          <li><span class="n">no</span><span><b>authority_exists</b> &mdash; the case is real</span></li>
+          <li><span class="n">no</span><span><b>case_name_matches</b> &mdash; that name belongs to that citation</span></li>
+          <li><span class="n">no</span><span><b>quote_supported</b> &mdash; the quoted words are in the opinion</span></li>
+          <li><span class="n">no</span><span><b>negative_treatment</b> &mdash; it has not been overruled</span></li>
+          <li><span class="n">no</span><span><b>provision_amended_since</b> &mdash; the statute has not changed</span></li>
+        </ul>
+        <p style="margin-top:18px;font-size:14.5px;color:var(--quiet)">
+          These report <em>unverified</em>, never <em>passed</em>. Nothing on a
+          clean report tells you a citation is real.
+          <button type="button" class="linkish" id="show-catalogue">See all 26 checks</button>
+        </p>
+      </div>
+    </div>
+
+    <div class="opt">
+      <h3>Close the gap</h3>
+      <label class="opt-row" style="margin-bottom:18px">
         <input type="checkbox" id="opt-lookup" />
-        <span>
-          <strong>Check whether each case exists</strong>
-          <span class="opt-note" id="opt-lookup-note"></span>
-        </span>
+        <span><b>Check whether each case exists</b><span class="opt-note" id="opt-lookup-note"></span></span>
       </label>
-    </div>
-
-    <div class="option">
-      <p class="opt-title"><strong>Use your own authority list</strong></p>
-      <p class="opt-note">
-        If you have a JSON file of the authorities this matter relies on, load
-        it and the full set of checks runs with no network at all — including
-        whether quoted words appear in the opinion, and whether a statute has
-        been amended. The file is read in this tab like the brief itself.
-        <a href="#" id="corpus-format">What the file looks like</a>
-      </p>
-      <p>
-        <input type="file" id="corpus-file" accept=".json,.jsonl" />
-        <button type="button" id="corpus-clear" class="linklike" hidden>remove</button>
-      </p>
-      <p class="opt-status" id="corpus-status" hidden></p>
-      <pre class="opt-sample" id="corpus-sample" hidden></pre>
-    </div>
-  </details>
-
-  <section id="status" class="status" hidden aria-live="polite"></section>
-
-  <section id="results" hidden>
-
-    <div class="verdict" id="verdict">
-      <div class="verdict-main">
-        <p class="verdict-word" id="verdict-word">—</p>
-        <p class="verdict-doc" id="verdict-doc"></p>
+      <div class="opt-row">
+        <span></span>
+        <span>
+          <b>Use your own authority list</b>
+          <span class="opt-note">
+            A JSON file of the authorities this matter relies on. Load it and
+            the full set runs with no network at all &mdash; including whether
+            quoted words appear in the opinion.
+            <button type="button" class="linkish" id="corpus-format">format</button>
+          </span>
+          <p style="margin:12px 0 0">
+            <input type="file" id="corpus-file" accept=".json,.jsonl" style="font-size:14px" />
+            <button type="button" class="linkish" id="corpus-clear" hidden>remove</button>
+          </p>
+          <p class="opt-status" id="corpus-status" hidden></p>
+          <pre class="sample" id="corpus-sample" hidden></pre>
+        </span>
       </div>
-      <dl class="tallies" id="tallies"></dl>
     </div>
-
-    <div class="notice" id="unverified-notice" hidden>
-      <h2>What was not checked</h2>
-      <p id="unverified-text"></p>
-    </div>
-
-    <div class="notice sent" id="sent-notice" hidden>
-      <h2>What left your browser</h2>
-      <p id="sent-text"></p>
-      <pre id="sent-list"></pre>
-    </div>
-
-    <section class="panel">
-      <div class="panel-head">
-        <h2 id="findings-heading">Problems found</h2>
-        <div class="filters" id="filters" role="group" aria-label="Filter findings"></div>
-      </div>
-      <ol class="findings" id="findings"></ol>
-      <p class="empty" id="findings-empty" hidden>
-        Nothing failed. Note the unverified items above before relying on this.
-      </p>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Every citation at a glance</h2>
-        <p class="muted small">A row goes red if anything on it failed. Hover a column for its name.</p>
-      </div>
-      <div class="matrix-scroll">
-        <table class="matrix" id="matrix"></table>
-      </div>
-      <ul class="legend" id="legend"></ul>
-    </section>
-
-    <div class="actions">
-      <button type="button" id="download-json" class="secondary">Download report (JSON)</button>
-      <button type="button" id="download-md" class="secondary">Download report (Markdown)</button>
-      <button type="button" id="shred" class="danger">Clear and forget this document</button>
-    </div>
-
-  </section>
-
-  <section class="panel privacy-detail" id="privacy">
-    <h2>What happens to your file</h2>
-    <p>
-      Nothing is stored. The checker is a Python package compiled to
-      WebAssembly and run inside this tab, so your file is read by the
-      browser, parsed in page memory, and discarded when you close the tab
-      or press
-      <em>Clear and forget this document</em>. There is no account, no
-      database and no server-side log, because there is no server that ever
-      receives the file.
-    </p>
-    <p>
-      You do not have to take that on trust. Open your browser's developer
-      tools, go to the Network tab, and run a document through. You will see
-      requests for this page, the stylesheet, the script, and the
-      WebAssembly runtime from jsDelivr — and no request carrying your
-      document. The page also sets a Content Security Policy that permits
-      connections only to itself and that CDN, so a modified page could not
-      send your file elsewhere without you seeing the policy change.
-    </p>
-    <p class="muted">
-      One consequence worth understanding: because nothing leaves your
-      machine, this page cannot ask a law library whether a case exists.
-      Those checks are reported as <em>unverified</em>, never as passed. See
-      <a href="#" id="show-catalogue">the full list of checks</a>.
-    </p>
     <div id="catalogue" hidden></div>
-  </section>
+  </div>
 
+  <div class="tabpanel" role="tabpanel" id="p-word" aria-labelledby="tab-word" hidden>
+    <div class="cols">
+      <div>
+        <h3>Why the pane, not this page</h3>
+        <p>
+          Exporting a PDF mid&#8209;draft is a step nobody takes. The Word
+          add&#8209;in puts the same checker in a pane beside the document, and
+          does two things this page cannot: it reads the draft in place, and
+          every finding has a <em>Show in document</em> button that selects the
+          offending text.
+        </p>
+        <p>
+          The draft still never leaves your machine. The checker runs inside
+          the pane itself.
+        </p>
+      </div>
+      <div>
+        <h3>Install it</h3>
+        <p style="margin-bottom:14px">
+          Word on the web is the quickest route and needs no setup on your
+          machine.
+        </p>
+        <ol class="steps">
+          <li>In Word, open <span class="inline-code">Insert &rarr; Add-ins</span></li>
+          <li>Choose <span class="inline-code">Upload My Add-in</span></li>
+          <li>Pick <span class="inline-code">manifest.xml</span> from the repository</li>
+          <li>The pane opens from <span class="inline-code">Home &rarr; Veri-Cite</span></li>
+        </ol>
+        <p style="margin-top:20px;font-size:14.5px">
+          <b style="color:var(--ink);font-weight:500">Desktop Word</b> needs the
+          manifest in a trusted folder first: on Mac, drop it into
+          <span class="inline-code">~/Library/Containers/com.microsoft.Word/Data/Documents/wef/</span>
+          and restart. On Windows, add its folder under
+          <span class="inline-code">Trust Center &rarr; Trusted Add-in Catalogs</span>,
+          tick <em>Show in Menu</em>, and restart.
+        </p>
+        <p style="margin-top:16px;font-size:14.5px;color:var(--quiet)">
+          Nothing is published to the Office store yet, so this is a sideload
+          &mdash; you point Word at the manifest rather than searching for it.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabpanel" role="tabpanel" id="p-privacy" aria-labelledby="tab-privacy" hidden>
+    <div class="cols">
+      <div>
+        <h3>What happens to your file</h3>
+        <p>
+          Nothing is stored. The checker is a Python package compiled to
+          WebAssembly and run in this tab, so your file is read by the
+          browser, parsed in page memory, and discarded when you close it. There is no account, no
+          database and no server&#8209;side log, because no server receives the
+          file.
+        </p>
+        <p>
+          That matters for a privileged draft in a way a privacy policy cannot.
+          A promise to delete something is still a promise; this is an
+          architecture.
+        </p>
+      </div>
+      <div>
+        <h3>You can check that yourself</h3>
+        <p>
+          Open your browser&rsquo;s developer tools, go to the Network tab, and
+          run a document through. You will see requests for this page, its
+          fonts and the WebAssembly runtime &mdash; and no request carrying
+          your document.
+        </p>
+        <p style="font-size:14.5px;color:var(--quiet)">
+          The one consequence: this page cannot ask a law library whether a
+          case exists. That is why those checks report unverified.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabpanel" role="tabpanel" id="p-limits" aria-labelledby="tab-limits" hidden>
+    <div class="cols">
+      <div>
+        <h3>What it cannot do</h3>
+        <p>
+          Veri&#8209;Cite does not tell you whether an authority
+          <em>supports</em> the proposition it is cited for. That is not a
+          mechanical property and no tool can check it.
+        </p>
+        <p>
+          It is not a citator. It does not establish that a case remains good
+          law. Run anything you rely on through Shepard&rsquo;s, KeyCite or
+          Bcite, and read the cases.
+        </p>
+      </div>
+      <div>
+        <h3>Four outcomes, not two</h3>
+        <ul class="ckl">
+          <li><span class="y">pass</span><span>checked, and fine</span></li>
+          <li><span class="n" style="color:var(--claret)">fail</span><span>checked, and wrong</span></li>
+          <li><span class="n" style="color:var(--amber)">warn</span><span>checked, and questionable</span></li>
+          <li><span class="n">?</span><span><b>not checked</b> &mdash; never counts as a pass</span></li>
+        </ul>
+        <p style="margin-top:18px;font-size:14.5px;color:var(--quiet)">
+          A scanned PDF has no text to read, and sending it away to be read
+          would defeat the point &mdash; so it is refused rather than reported
+          clean.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
 </main>
 
-<footer class="wrap foot">
+<footer class="wrap">
+  <p>Veri&#8209;Cite <span id="version"></span> &mdash; MIT licensed. Reporter data from Free Law Project under BSD&#8209;2.</p>
   <p>
-    Veri-Cite <span id="version">·</span> · MIT licensed ·
-    <a href="https://github.com/">source</a>
-  </p>
-  <p class="muted small">
     Not legal advice. This page performs mechanical checks and will miss
-    errors; it is not a citator and does not establish whether an authority
+    errors. It is not a citator and does not establish whether an authority
     remains good law. Verify anything you rely on against the reporter itself.
   </p>
 </footer>
