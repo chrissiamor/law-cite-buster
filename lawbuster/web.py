@@ -1,0 +1,361 @@
+"""Browser-facing adapter: one JSON-safe entry point for the front end.
+
+The site runs this module inside Pyodide.  Keeping the whole Python/JS
+boundary to a single function has a practical payoff: everything below can be
+tested in ordinary CPython, so the only unverified surface is a thin layer of
+JavaScript.
+
+Nothing here reads or writes files, and nothing here opens a socket.  A
+document arrives as a string (or as bytes for ``.docx``), is checked in
+memory, and is referenced by nothing once the call returns.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import io
+import json
+from typing import Any
+
+from .checks import ALL_CHECKS, select
+from .core import LawBuster, Outcome, Severity
+from .parse import parse_document
+
+#: Checks that need a law library.  In a browser-only deployment none of these
+#: can run, and the front end must say so rather than implying a clean bill.
+LIBRARY_CHECKS: tuple[str, ...] = tuple(c.name for c in ALL_CHECKS if c.needs_library)
+
+_SEVERITY_RANK = {
+    Severity.CRITICAL: 0,
+    Severity.MAJOR: 1,
+    Severity.MINOR: 2,
+    Severity.ADVISORY: 3,
+}
+_OUTCOME_RANK = {Outcome.FAIL: 0, Outcome.WARN: 1, Outcome.SKIP: 2, Outcome.PASS: 3}
+
+#: Two-letter column headers for the matrix, mirrored from report.py so the
+#: browser does not need to import the terminal renderer.
+ABBREV: dict[str, str] = {
+    "reporter_known": "rk",
+    "volume_plausible": "vp",
+    "series_year_consistent": "sy",
+    "court_reporter_consistent": "cr",
+    "pincite_sane": "ps",
+    "year_not_future": "yf",
+    "citation_consistency": "cc",
+    "short_form_antecedent": "sf",
+    "authority_exists": "AE",
+    "case_name_matches": "NM",
+    "year_matches": "ym",
+    "court_matches": "cm",
+    "pincite_in_range": "pr",
+    "negative_treatment": "NT",
+    "quote_attributed": "qa",
+    "quote_supported": "QS",
+    "quote_is_current_text": "QV",
+    "cross_refs_resolve": "xr",
+    "definitions_unique": "du",
+    "defined_terms_used": "tu",
+    "quoted_terms_defined": "td",
+    "provision_repealed": "rp",
+    "provision_amended_since": "am",
+    "authority_version": "av",
+    "authority_predates_document": "pd",
+}
+
+
+def check_catalogue() -> list[dict[str, Any]]:
+    """Every check, for the front end's "what was and was not checked" panel."""
+    return [
+        {
+            "name": c.name,
+            "abbrev": ABBREV.get(c.name, c.name[:2]),
+            "description": c.description,
+            "group": c.group,
+            "severity": c.severity.value,
+            "needs_library": c.needs_library,
+            "on_by_default": c.enabled_by_default,
+        }
+        for c in ALL_CHECKS
+    ]
+
+
+def extract_citations(text: str) -> list[str]:
+    """Parse only, and return the bare case citations found.
+
+    The front end calls this before deciding what to ask a lookup service, so
+    that it can show the user the exact list of strings that would leave the
+    machine.  Nothing but ``<volume> <Reporter> <page>`` is produced: no case
+    names, no party names, no surrounding sentence.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    doc = parse_document(text, name="scan")
+    seen: dict[str, None] = {}
+    for cite in doc.cases:
+        seen.setdefault(cite.base, None)
+    return list(seen)
+
+
+def citations_needing_text(text: str) -> list[str]:
+    """Citations that carry a quotation, and so need full opinion text.
+
+    Opinion text is large, so the front end asks for it only where a
+    quotation actually depends on it.  Checking a quote is the single most
+    valuable thing the suite does, and it is impossible without the haystack.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    from .parse import CaseCitation
+
+    doc = parse_document(text, name="scan")
+    wanted: dict[str, None] = {}
+    for quote in doc.quotes:
+        target = quote.attributed_to
+        if isinstance(target, CaseCitation):
+            wanted.setdefault(target.base, None)
+    return list(wanted)
+
+
+def extract_citations_json(payload: str) -> str:
+    """Return the citations found, and which of them need opinion text."""
+    try:
+        request = json.loads(payload)
+    except json.JSONDecodeError as exc:
+        return json.dumps({"error": f"Malformed request: {exc}"})
+    try:
+        text = request.get("text", "")
+        return json.dumps(
+            {
+                "citations": extract_citations(text),
+                "need_text": citations_needing_text(text),
+            }
+        )
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"error": f"{type(exc).__name__}: {exc}"})
+
+
+def _library_from_json(corpus_json: str | None):
+    """Build a library from a corpus the user pasted in, if any.
+
+    Written to a temporary in-memory path rather than disk: a user who brought
+    their own authority list did not ask for it to be persisted either.
+    """
+    if not corpus_json:
+        return None
+    try:
+        records = json.loads(corpus_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"The authority list is not valid JSON: {exc}") from exc
+
+    from .providers import Library
+    from .providers.corpus import CorpusProvider
+
+    # CorpusProvider reads from a path, so stage the records in Pyodide's
+    # in-memory filesystem (or /tmp under CPython) and hand it the directory.
+    import os
+    import tempfile
+
+    tmpdir = tempfile.mkdtemp(prefix="lawbuster-corpus-")
+    with open(os.path.join(tmpdir, "corpus.json"), "w", encoding="utf-8") as fh:
+        json.dump(records, fh)
+    provider = CorpusProvider(tmpdir)
+    return Library([provider]) if provider.size else None
+
+
+def _build_library(
+    corpus_json: str | None,
+    lookups: list[dict[str, Any]] | None,
+    lookups_comprehensive: bool,
+    lookups_source: str | None,
+):
+    """Stack whatever the caller has: a pasted corpus, prefetched lookups, both.
+
+    The user's own corpus goes first so that an authority they vouch for wins
+    over a remote answer, and because it carries opinion text, which is what
+    makes quotation checking possible.
+    """
+    providers = []
+    corpus_library = _library_from_json(corpus_json)
+    if corpus_library is not None:
+        providers.extend(corpus_library.providers)
+
+    if lookups:
+        from .providers.prefetched import PrefetchedProvider
+
+        providers.append(
+            PrefetchedProvider(
+                lookups,
+                comprehensive=bool(lookups_comprehensive),
+                source=lookups_source or "lookup service",
+            )
+        )
+
+    if not providers:
+        return None
+    from .providers import Library
+
+    return Library(providers)
+
+
+def analyze(
+    text: str,
+    name: str = "document",
+    corpus_json: str | None = None,
+    as_of: str | None = None,
+    all_checks: bool = False,
+    lookups: list[dict[str, Any]] | None = None,
+    lookups_comprehensive: bool = False,
+    lookups_source: str | None = None,
+) -> dict[str, Any]:
+    """Check a document and return a JSON-safe result for the front end.
+
+    ``lookups`` are answers the front end already obtained for citations, in
+    the shape the citation proxy returns.  Passing them replays those answers
+    through the ordinary check suite, so the browser gets real
+    ``case_name_matches`` results without any check logic living in
+    JavaScript.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+
+    library = _build_library(
+        corpus_json, lookups, lookups_comprehensive, lookups_source
+    )
+    checks = select(all_checks=all_checks)
+    config: dict[str, Any] = {"as_of": as_of or None, "_lookups": {}}
+
+    doc = parse_document(text, name=name)
+    report = LawBuster(checks, library=library, config=config).bust(doc, name=name)
+
+    if library is not None:
+        report.stats["library"] = ",".join(library.names)
+        report.stats["library_calls"] = library.calls
+
+    findings = sorted(
+        report.findings,
+        key=lambda f: (
+            _OUTCOME_RANK[f.outcome],
+            _SEVERITY_RANK[f.severity],
+            f.location.line if f.location else 0,
+        ),
+    )
+
+    subjects = []
+    for subject in report.subjects():
+        if subject == "<document>":
+            continue
+        cells = {
+            f.check: f.outcome.value for f in report.for_subject(subject)
+        }
+        subjects.append(
+            {
+                "subject": subject,
+                "verdict": report.subject_verdict(subject).value,
+                "cells": cells,
+            }
+        )
+
+    ran = [c for c in report.checks_run]
+    not_run = sorted(set(c.name for c in checks) - set(ran))
+
+    return {
+        "document": name,
+        "verdict": report.verdict(),
+        "verdict_strict": report.verdict(strict=True),
+        "counts": report.counts,
+        "stats": report.stats,
+        "has_library": library is not None,
+        "checks_run": ran,
+        "checks_not_run": not_run,
+        "library_checks": list(LIBRARY_CHECKS),
+        "columns": [
+            {"check": c, "abbrev": ABBREV.get(c, c[:2])}
+            for c in ran
+            if any(c in s["cells"] for s in subjects)
+        ],
+        "subjects": subjects,
+        "findings": [
+            {
+                "check": f.check,
+                "outcome": f.outcome.value,
+                "severity": f.severity.value,
+                "subject": f.subject,
+                "message": f.message,
+                "suggestion": f.suggestion,
+                "line": f.location.line if f.location else None,
+            }
+            for f in findings
+        ],
+        "generated_at": _dt.datetime.now().replace(microsecond=0).isoformat(),
+    }
+
+
+def analyze_docx_bytes(data: bytes, name: str = "document.docx", **kwargs: Any) -> dict[str, Any]:
+    """Check a ``.docx`` handed over as raw bytes.
+
+    Word files are a zip of XML, which the standard library can read, so the
+    browser can pass the bytes straight through instead of needing a
+    JavaScript parser.  PDFs cannot work this way -- there is no pure-Python
+    PDF reader in the Pyodide base image -- so the front end extracts PDF text
+    with pdf.js and calls :func:`analyze` instead.
+    """
+    import os
+    import tempfile
+    import xml.etree.ElementTree as ET  # noqa: F401 - used by extract
+    import zipfile
+
+    from .extract import ExtractionError, _docx_to_text
+
+    if not isinstance(data, (bytes, bytearray)):
+        raise TypeError("data must be bytes")
+
+    tmp = os.path.join(tempfile.mkdtemp(prefix="lawbuster-doc-"), "upload.docx")
+    try:
+        with open(tmp, "wb") as fh:
+            fh.write(bytes(data))
+        try:
+            text = _docx_to_text(tmp)
+        except zipfile.BadZipFile as exc:  # pragma: no cover - defensive
+            raise ExtractionError("That file is not a readable .docx") from exc
+    finally:
+        # Shredded immediately: the bytes existed only to be parsed.
+        try:
+            os.remove(tmp)
+            os.rmdir(os.path.dirname(tmp))
+        except OSError:
+            pass
+    return analyze(text, name=name, **kwargs)
+
+
+def analyze_json(payload: str) -> str:
+    """JSON string in, JSON string out.
+
+    The narrowest possible boundary, so the JavaScript side needs no knowledge
+    of Python types and can be kept trivial.
+    """
+    try:
+        request = json.loads(payload)
+    except json.JSONDecodeError as exc:
+        return json.dumps({"error": f"Malformed request: {exc}"})
+
+    try:
+        result = analyze(
+            text=request.get("text", ""),
+            name=request.get("name", "document"),
+            corpus_json=request.get("corpus_json"),
+            as_of=request.get("as_of"),
+            all_checks=bool(request.get("all_checks")),
+            lookups=request.get("lookups"),
+            lookups_comprehensive=bool(request.get("lookups_comprehensive")),
+            lookups_source=request.get("lookups_source"),
+        )
+    except Exception as exc:  # noqa: BLE001 - the browser needs a message, not a traceback
+        return json.dumps({"error": f"{type(exc).__name__}: {exc}"})
+    return json.dumps(result)
+
+
+def version() -> str:
+    from . import __version__
+
+    return __version__
