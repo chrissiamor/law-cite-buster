@@ -1,0 +1,28 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Local checkouts used to exercise the optional integrations. Not shipped:
+# CI installs the real packages from PyPI instead.
+vendor-src/
+
+# Lookup caches hold citation results, not documents, but they are local state.
+*.lawbuster-cache.json
+.lawbuster-cache.json
+
+# Never commit a document someone handed you for checking.
+*.docx
+*.pdf
+!examples/**/*.docx
+
+# The browser build's wheel is a build artifact, rebuilt by `make site` and by
+# the Pages workflow. Committing it would mean a stale checker shipping
+# whenever someone forgot to rebuild.
+site/vendor/*.whl
