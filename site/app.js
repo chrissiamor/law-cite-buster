@@ -17,7 +17,7 @@
   var PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v" + PYODIDE_VERSION + "/full/";
   var PDFJS_VERSION = "4.6.82";
   var PDFJS_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@" + PDFJS_VERSION + "/build/";
-  var WHEEL = "vendor/lawbuster-0.5.0-py3-none-any.whl";
+  var WHEEL = "vendor/lawbuster-0.7.0-py3-none-any.whl";
 
   var MAX_BYTES = 25 * 1024 * 1024;
 

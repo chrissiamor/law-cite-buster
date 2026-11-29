@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LawBuster</title>
+<!--
+  No Content Security Policy meta tag here, unlike the website.
+  Office injects its own frame ancestry rules and a restrictive CSP of our own
+  interferes with Office.js on some hosts. The privacy property is preserved
+  structurally instead: this page performs exactly one fetch target, the
+  WebAssembly runtime, and never posts the document anywhere. The manifest
+  declares no AppDomains, so there is no other origin it is permitted to load.
+-->
+<link rel="stylesheet" href="pane.css" />
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head>
+<body>
+
+<header class="bar">
+  <div>
+    <strong>LawBuster</strong>
+    <span class="sub">Citations checked on this machine</span>
+  </div>
+  <span class="pill" id="privacy">Nothing uploaded</span>
+</header>
+
+<main>
+  <div id="intro">
+    <p>
+      Checks every citation in this document: whether the reporter exists,
+      whether that series was publishing in the year given, whether a pincite
+      could fall inside the opinion, and whether the document contradicts
+      itself.
+    </p>
+    <p class="muted">
+      It cannot tell you whether an authority supports the point it is cited
+      for, and it is not a citator.
+    </p>
+    <button id="run" class="primary">Check this document</button>
+    <p class="muted tiny" id="first-run">
+      First run downloads about 10 MB of runtime, once.
+    </p>
+  </div>
+
+  <div id="status" class="status" hidden aria-live="polite"></div>
+
+  <section id="results" hidden>
+    <div class="verdict" id="verdict">
+      <span class="word" id="verdict-word">—</span>
+      <span class="counts" id="verdict-counts"></span>
+    </div>
+
+    <div class="notice" id="gap" hidden></div>
+
+    <div class="tabs" id="tabs" role="group" aria-label="Filter findings"></div>
+
+    <ol class="findings" id="findings"></ol>
+    <p class="empty" id="empty" hidden></p>
+
+    <div class="foot">
+      <button id="recheck" class="secondary">Re-check</button>
+      <button id="copy" class="secondary">Copy report</button>
+    </div>
+  </section>
+</main>
+
+<script src="taskpane.js"></script>
+</body>
+</html>

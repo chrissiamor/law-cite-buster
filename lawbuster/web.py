@@ -198,6 +198,33 @@ def _build_library(
     return Library(providers)
 
 
+def _locator_for(subject: str, doc) -> str | None:
+    """The shortest distinctive string to search for inside a word processor.
+
+    The Word add-in uses this to jump to the offending text. It must be short
+    enough to survive Word's search limits and not span a paragraph mark,
+    which Word's search will not cross -- so a bare citation ("601 F.2d
+    1122") is used rather than the full label with its case name, which often
+    breaks across lines.
+    """
+    from .parse import CaseCitation
+
+    for cite in doc.cases:
+        if subject == cite.label or subject == cite.base:
+            return cite.base
+    for statute in doc.statutes:
+        if subject == statute.label:
+            return statute.raw.strip()
+    # A quotation subject is '"first words of the quote..."'; search for the
+    # opening words, without the quote marks, which may be curly in the file.
+    if subject.startswith('"'):
+        inner = subject.strip('"').replace("...", "").strip()
+        words = inner.split()
+        if len(words) >= 3:
+            return " ".join(words[:8])
+    return None
+
+
 def analyze(
     text: str,
     name: str = "document",
@@ -284,6 +311,9 @@ def analyze(
                 "message": f.message,
                 "suggestion": f.suggestion,
                 "line": f.location.line if f.location else None,
+                "url": f.url,
+                # For "jump to this in the document" in the Word add-in.
+                "locator": _locator_for(f.subject, doc),
             }
             for f in findings
         ],
