@@ -1,19 +1,15 @@
 # Veri-Cite
 
-Plausibility and fact checks for legal documents, built on the idea behind
-[PoseBusters](https://github.com/maabuu/posebusters).
+Plausibility and Fact-Checking for Legal Documents
+Veri-Cite is designed to address a fundamental issue in legal drafting: a document can look accurate on the surface while containing information that is factually or legally incorrect.
 
-PoseBusters exists because deep-learning docking models were scoring well on
-RMSD while producing molecules that were physically impossible. The fix was
-not a better score but a battery of cheap, deterministic checks that ask
-whether the output could exist at all.
+A legal citation may be formatted correctly, reference a legitimate reporter and page number, and still point to an authority that does not support the statement being made.
 
-Legal drafting has the same gap. A citation can be perfectly well-formed, sit
-in a real reporter at a real page, and refer to nothing. Veri-Cite runs the
-mechanical checks: does the reporter exist, could that series have published
-in that year, is the authority in a law library, is the case name the one at
-that citation, do the quoted words appear in the opinion, do the document's
-own cross-references resolve.
+Veri-Cite focuses on identifying these inconsistencies through a series of objective, deterministic checks. Rather than relying solely on how convincing a citation or document appears, it examines whether the underlying information can be independently verified.
+
+These checks include confirming that the reporter exists, the publication year is consistent with the reporter series, the authority is available in a recognized law library, the case name matches the cited reference, quoted language actually appears in the opinion, and internal cross-references within the document lead to the correct locations.
+
+The goal is straightforward: make legal documents more reliable by verifying that their citations, authorities, quotations, and internal references hold up to scrutiny.
 
 ## What it does not do
 
