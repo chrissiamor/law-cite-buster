@@ -1,4 +1,4 @@
-/* Veri-Cite demo front end.
+/* Veri-Cite front end.
  *
  * Tries to run the real checker: Pyodide from jsDelivr, then the wheel served
  * from this page's own origin. If either is unavailable it falls back to a
@@ -262,7 +262,7 @@
     el("results").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  /* The demo must stay explorable even where the runtime will not load. It
+  /* The page must stay explorable even where the runtime will not load. It
    * says so rather than letting a stored result pass for a live one. */
   function fallback(why) {
     loadStored().then(function (d) {
@@ -650,9 +650,9 @@
   function initOptions() {
     el("opt-lookup").disabled = true;
     el("opt-lookup-note").textContent =
-      "No lookup service is configured for this demo, so this page cannot " +
-      "check whether a case exists. Load your own authority list below to " +
-      "get those checks with no network access at all.";
+      "No lookup service is wired into this page, so it cannot ask a " +
+      "library whether a case exists. Load your own authority list below " +
+      "and those checks run here, with no network access at all.";
 
     el("corpus-format").addEventListener("click", function () {
       var box = el("corpus-sample");

@@ -3,7 +3,7 @@
 Plausibility and Fact-Checking for Legal Documents
 Veri-Cite is designed to address a fundamental issue in legal drafting: a document can look accurate on the surface while containing information that is factually or legally incorrect.
 
-A legal citation may be formatted correctly, reference a legitimate reporter and page number, and still point to an authority that does not support the statement being made.
+A legal citation may be formatted correctly, name a real court and read perfectly well, and still be wrong: the reporter series may not have been publishing in the year given, the pincite may fall outside the opinion, the quoted words may not appear in it, the short form may have no antecedent, or the case may not exist at all.
 
 Veri-Cite focuses on identifying these inconsistencies through a series of objective, deterministic checks. Rather than relying solely on how convincing a citation or document appears, it examines whether the underlying information can be independently verified.
 

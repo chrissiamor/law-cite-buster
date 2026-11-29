@@ -506,6 +506,13 @@ footer p{max-width:70ch; margin-bottom:8px}
           your document.
         </p>
         <p style="font-size:14.5px;color:var(--quiet)">
+          The page also sets a Content Security Policy that allows connections
+          only to itself and the runtime CDN. A modified page could not send
+          your file anywhere else without that policy visibly changing, and the
+          typefaces are served from this site rather than a font CDN, so
+          nothing about your visit reaches a third party.
+        </p>
+        <p>
           The one consequence: this page cannot ask a law library whether a
           case exists. That is why those checks report unverified.
         </p>
@@ -539,7 +546,13 @@ footer p{max-width:70ch; margin-bottom:8px}
         <p style="margin-top:18px;font-size:14.5px;color:var(--quiet)">
           A scanned PDF has no text to read, and sending it away to be read
           would defeat the point, so it is refused rather than reported
-          clean.
+          clean. Files are capped at 25 MB, since everything runs in this tab.
+        </p>
+        <p>
+          It reads United States citation conventions: reporters, circuits,
+          the C.F.R. and the U.S. Code. A brief built on UK or EU citations
+          will parse poorly, and a low count of found citations is the signal
+          to check that rather than to trust the result.
         </p>
       </div>
     </div>
