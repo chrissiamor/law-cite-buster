@@ -1,0 +1,57 @@
+[
+  {
+    "_comment": "Real example. The 2015 amendment to Rule 26(b)(1) deleted the 'reasonably calculated to lead to the discovery of admissible evidence' language and moved proportionality into the scope of discovery. Quoting the pre-2015 sentence is a well-known briefing error, and it is invisible to a checker that only verifies the citation.",
+    "code": "Fed. R. Civ. P.",
+    "section": "26(b)(1)",
+    "cite": "Fed. R. Civ. P. 26(b)(1)",
+    "tracks_versions": true,
+    "url": "https://www.law.cornell.edu/rules/frcp/rule_26",
+    "versions": [
+      {
+        "effective_from": "1970-07-01",
+        "effective_to": "2015-12-01",
+        "note": "text before the 2015 amendment",
+        "text": "Parties may obtain discovery regarding any matter, not privileged, that is relevant to the claim or defense of any party. Relevant information need not be admissible at the trial if the discovery appears reasonably calculated to lead to the discovery of admissible evidence."
+      },
+      {
+        "effective_from": "2015-12-01",
+        "effective_to": null,
+        "note": "as amended effective December 1, 2015",
+        "text": "Parties may obtain discovery regarding any nonprivileged matter that is relevant to any party's claim or defense and proportional to the needs of the case, considering the importance of the issues at stake in the action, the amount in controversy, the parties' relative access to relevant information, the parties' resources, the importance of the discovery in resolving the issues, and whether the burden or expense of the proposed discovery outweighs its likely benefit. Information within this scope of discovery need not be admissible in evidence to be discoverable."
+      }
+    ]
+  },
+  {
+    "_comment": "Real example of editorial reclassification rather than repeal: the Voting Rights Act provisions formerly codified at 42 U.S.C. 1971-1974 were moved to Title 52 in 2014. Citations to the old Title 42 sections are still common.",
+    "code": "U.S.C.",
+    "title": "42",
+    "section": "1973",
+    "cite": "42 U.S.C. § 1973",
+    "tracks_versions": true,
+    "superseded_by": "editorially reclassified as 52 U.S.C. § 10301 (2014)",
+    "text_is_complete": true,
+    "text": "No voting qualification or prerequisite to voting or standard, practice, or procedure shall be imposed or applied by any State or political subdivision in a manner which results in a denial or abridgement of the right of any citizen of the United States to vote on account of race or color."
+  },
+  {
+    "_comment": "SYNTHETIC, for demonstration only. Not a real provision. It exists so the demo can show an amendment that took effect AFTER the example brief's date, which is what provision_amended_since detects.",
+    "code": "U.S.C.",
+    "title": "15",
+    "section": "8888",
+    "cite": "15 U.S.C. § 8888",
+    "tracks_versions": true,
+    "versions": [
+      {
+        "effective_from": "2019-01-01",
+        "effective_to": "2026-07-01",
+        "note": "illustrative pre-amendment text (synthetic)",
+        "text": "A covered entity shall notify affected consumers within sixty days of discovering a qualifying breach."
+      },
+      {
+        "effective_from": "2026-07-01",
+        "effective_to": null,
+        "note": "illustrative amendment shortening the notice period (synthetic)",
+        "text": "A covered entity shall notify affected consumers within fifteen days of discovering a qualifying breach, and shall notify the Commission within five days."
+      }
+    ]
+  }
+]
