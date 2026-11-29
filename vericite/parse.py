@@ -536,8 +536,27 @@ def _extract_generic(text: str, index: _LineIndex, taken: list[tuple[int, int]])
     return out
 
 
-def _extract_eyecite(text: str, index: _LineIndex) -> list[CaseCitation]:
-    """Use eyecite when available.  Returns [] if it is not installed."""
+def _extract_eyecite(
+    text: str, index: _LineIndex, taken: list[tuple[int, int]]
+) -> list[CaseCitation]:
+    """Add citations eyecite finds that the regex passes missed.
+
+    Strictly a gap-filler, and ordered last on purpose. An earlier version ran
+    eyecite first and let it claim spans; CI caught the consequence, which is
+    worth recording because it is the exact failure mode of code written
+    against a documented API and never executed.
+
+    eyecite reports a court as its own identifier ("ca9"), not as the
+    parenthetical as written ("9th Cir."), and does not hand back the
+    parenthetical at all. So citations it claimed arrived with no usable
+    court, the regex pass never saw them because their spans were taken, and
+    every court check silently degraded from FAIL to PASS -- a checker
+    reporting bad citations as fine, which is the worst direction to fail in.
+
+    Now the tested regex passes run first and keep their complete data, and
+    whatever eyecite adds is re-read from the surrounding text with the same
+    helpers, so a citation from either source carries the same fields.
+    """
     try:  # pragma: no cover - depends on optional dependency
         from eyecite import get_citations  # type: ignore
         from eyecite.models import FullCaseCitation  # type: ignore
@@ -549,40 +568,58 @@ def _extract_eyecite(text: str, index: _LineIndex) -> list[CaseCitation]:
         found = get_citations(text)
     except Exception:
         return []
+
     for c in found:  # pragma: no cover
         if not isinstance(c, FullCaseCitation):
             continue
         g = dict(getattr(c, "groups", {}) or {})
-        meta = getattr(c, "metadata", None)
         try:
             volume = int(g.get("volume"))
             page = int(re.sub(r"\D", "", str(g.get("page"))))
         except (TypeError, ValueError):
             continue
-        start = getattr(c, "span", lambda: (0, 0))()[0] if callable(getattr(c, "span", None)) else 0
-        year = None
-        raw_year = getattr(meta, "year", None) if meta else None
-        if raw_year:
-            try:
-                year = int(str(raw_year)[:4])
-            except ValueError:
-                year = None
+
+        # A span we cannot locate is useless: without it we cannot tell
+        # whether the regex passes already found this citation, nor read the
+        # parenthetical that follows it. Skip rather than guess at offset 0,
+        # which would claim the head of the document.
+        span = getattr(c, "span", None)
+        try:
+            start, end = span() if callable(span) else span
+            start, end = int(start), int(end)
+        except Exception:
+            continue
+        if end <= start or end > len(text):
+            continue
+        if _overlaps((start, end), taken):
+            continue  # the regex passes already have this one
+
+        # Re-read the parenthetical from the text, so court and year match
+        # what the document actually says.
+        tail = text[end : end + 120]
+        m = re.match(r"\s*,?\s*(?P<pincite>\d+(?:\s*[-\u2013]\s*\d+)?)?\s*" + _PAREN, tail)
+        court = year = None
+        pincite = None
+        if m:
+            court, year = _split_parenthetical(m.group("paren"))
+            pincite = _parse_pincite(m.group("pincite"))
+
         out.append(
             CaseCitation(
-                raw=str(getattr(c, "matched_text", lambda: "")() or ""),
+                raw=text[start:end],
                 volume=volume,
-                reporter=str(g.get("reporter") or ""),
+                reporter=" ".join(str(g.get("reporter") or "").split()),
                 page=page,
-                span=Span(start, start + len(str(getattr(c, "matched_text", lambda: "")() or ""))),
+                span=Span(start, end),
                 line=index.line_of(start),
-                case_name=(getattr(meta, "plaintiff", None) and
-                           f"{meta.plaintiff} v. {meta.defendant}") or None,
-                pincite=_parse_pincite(str(getattr(meta, "pin_cite", "") or "") or None),
-                court=getattr(meta, "court", None),
+                pincite=pincite,
+                court=court,
                 year=year,
                 source="eyecite",
+                **_name_kwargs(text, start),
             )
         )
+        taken.append((start, end))
     return out
 
 
@@ -893,13 +930,13 @@ def parse_document(
     cases: list[CaseCitation] = []
     taken: list[tuple[int, int]] = []
 
-    if use_eyecite:
-        for cite in _extract_eyecite(text, index):  # pragma: no cover
-            cases.append(cite)
-            taken.append((cite.span.start, cite.span.end))
-
+    # Order matters. The regex passes are tested and produce complete
+    # records; eyecite runs last and only fills gaps, so it can add recall but
+    # can never take a field away from a citation the regex already parsed.
     cases.extend(_extract_known(text, index, taken))
     cases.extend(_extract_generic(text, index, taken))
+    if use_eyecite:
+        cases.extend(_extract_eyecite(text, index, taken))
     cases.sort(key=lambda c: c.span.start)
 
     statutes = _extract_statutes(text, index)
