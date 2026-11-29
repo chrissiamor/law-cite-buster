@@ -116,7 +116,7 @@ p:last-child{margin-bottom:0}
 a{color:var(--seal); text-decoration:none; border-bottom:1px solid currentColor}
 a:hover{color:var(--ink)}
 :focus-visible{outline:2px solid var(--seal); outline-offset:3px}
-.wrap{width:100%; max-width:1000px; margin:0 auto; padding:0 28px}
+.wrap{width:100%; max-width:880px; margin:0 auto; padding:0 28px}
 .skip{position:absolute; left:-9999px}
 .skip:focus{left:14px; top:14px; background:var(--paper); padding:10px 14px; z-index:9}
 
@@ -138,7 +138,7 @@ a:hover{color:var(--ink)}
 .memo[data-state=warn]{border-left-color:var(--amber); color:var(--amber)}
 
 /* ---- hero ---- */
-.hero{padding:76px 0 0; max-width:720px; margin:0 auto}
+.hero{padding:76px 28px 0}
 h1{
   font-family:var(--serif); font-weight:500;
   font-size:clamp(34px,4.8vw,56px); line-height:1.08; letter-spacing:-.025em;
@@ -231,7 +231,7 @@ tbody tr[data-v=skip] .rl{color:var(--quiet)} tbody tr[data-v=pass] .rl{color:va
 .acts{display:flex; gap:10px; flex-wrap:wrap; margin-top:30px}
 
 /* ---- tabs ---- */
-.info{margin:84px 0 0; border-top:1px solid var(--rule)}
+.info{margin:84px auto 0; padding-bottom:92px; border-top:1px solid var(--rule)}
 .tablist{display:flex; gap:0; flex-wrap:wrap; margin:0; border-bottom:1px solid var(--rule)}
 .tab{
   font:450 15px/1 var(--sans); background:none; border:0; cursor:pointer;
@@ -242,7 +242,7 @@ tbody tr[data-v=skip] .rl{color:var(--quiet)} tbody tr[data-v=pass] .rl{color:va
 .tab[aria-selected=true]{color:var(--ink); border-bottom-color:var(--claret)}
 /* Closed is the resting state, so the labels have to read as controls. */
 .tab[aria-selected=false]{color:var(--body)}
-.tabpanel{padding:34px 0 56px}
+.tabpanel{padding:34px 0 0}
 .tabpanel[hidden]{display:none}
 .cols{display:grid; grid-template-columns:1fr 1fr; gap:40px}
 .tabpanel h3{font:500 17px/1.25 var(--serif); margin-bottom:10px}
@@ -271,7 +271,7 @@ pre.sample{font:400 12px/1.7 var(--mono); background:var(--mist); padding:13px 1
 .tag{font:400 11.5px/1 var(--mono); padding:3px 7px; white-space:nowrap; background:var(--mist); color:var(--quiet)}
 .tag.here{background:var(--moss-wash); color:var(--moss)}
 
-footer{margin-top:112px; border-top:1px solid var(--rule); padding:22px 0 56px; font-size:13.5px; color:var(--quiet)}
+footer{margin-top:0; border-top:1px solid var(--rule); padding:22px 0 56px; font-size:13.5px; color:var(--quiet)}
 footer p{max-width:70ch; margin-bottom:8px}
 
 @media (max-width:860px){
