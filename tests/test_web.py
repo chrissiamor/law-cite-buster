@@ -1,0 +1,441 @@
+"""Tests for the browser-facing adapter.
+
+The whole Python/JS boundary is lawbuster.web, so these tests cover the only
+part of the site that can be exercised without a browser. They assert the
+exact calls app.js makes.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import zipfile
+
+import pytest
+
+from lawbuster import web
+
+LIBRARY = os.path.join(os.path.dirname(__file__), "..", "examples", "library")
+
+BRIEF = (
+    "Dated: March 14, 2026\n\n"
+    "Defendant relies on Smith v. Jones, 601 F.2d 1122 (9th Cir. 2019).\n"
+    'The Court held that "a complaint must contain sufficient factual '
+    'matter to state a claim." Ashcroft v. Iqbal, 556 U.S. 662, 678 (2009).\n'
+)
+
+
+def test_analyze_returns_json_safe_output():
+    result = web.analyze(BRIEF, name="brief.txt")
+    assert json.dumps(result)  # must survive the trip to JavaScript
+
+
+def test_analyze_json_is_the_documented_boundary():
+    raw = web.analyze_json(json.dumps({"text": BRIEF, "name": "brief.txt"}))
+    result = json.loads(raw)
+    assert result["verdict"] in ("CLEAN", "QUESTIONABLE", "UNVERIFIED", "BUSTED")
+    assert result["document"] == "brief.txt"
+
+
+def test_browser_run_reports_library_checks_as_unverified():
+    """Without a library the site must not imply citations were verified."""
+    result = web.analyze(BRIEF)
+    assert result["has_library"] is False
+    assert "authority_exists" in result["checks_not_run"]
+    assert "quote_supported" in result["checks_not_run"]
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes.get("authority_exists") == "skip"
+    assert result["verdict_strict"] in ("UNVERIFIED", "BUSTED", "QUESTIONABLE")
+
+
+def test_offline_checks_still_catch_real_errors():
+    result = web.analyze(BRIEF)
+    failed = [f["check"] for f in result["findings"] if f["outcome"] == "fail"]
+    assert "series_year_consistent" in failed
+
+
+def test_findings_are_sorted_worst_first():
+    result = web.analyze(BRIEF)
+    order = {"fail": 0, "warn": 1, "skip": 2, "pass": 3}
+    ranks = [order[f["outcome"]] for f in result["findings"]]
+    assert ranks == sorted(ranks)
+
+
+def test_matrix_columns_match_the_cells():
+    """Every column the UI draws must exist in at least one row."""
+    result = web.analyze(BRIEF)
+    columns = {c["check"] for c in result["columns"]}
+    used = set()
+    for subject in result["subjects"]:
+        used.update(subject["cells"])
+    assert columns <= used
+    assert all(c["abbrev"] for c in result["columns"])
+
+
+def test_subjects_exclude_the_document_pseudo_subject():
+    result = web.analyze(BRIEF)
+    assert all(s["subject"] != "<document>" for s in result["subjects"])
+
+
+def test_catalogue_is_complete_and_serializable():
+    catalogue = web.check_catalogue()
+    assert json.dumps(catalogue)
+    names = {c["name"] for c in catalogue}
+    assert {"reporter_known", "authority_exists", "quote_is_current_text"} <= names
+    assert any(c["needs_library"] for c in catalogue)
+    assert any(not c["needs_library"] for c in catalogue)
+
+
+def test_every_check_has_a_distinct_column_abbreviation():
+    """Two checks sharing a header would make the matrix unreadable."""
+    abbrevs = [c["abbrev"] for c in web.check_catalogue()]
+    assert len(abbrevs) == len(set(abbrevs))
+
+
+def test_user_supplied_corpus_enables_library_checks():
+    with open(os.path.join(LIBRARY, "cases.json"), encoding="utf-8") as fh:
+        corpus = fh.read()
+    result = web.analyze(
+        "Roe v. Wade, 410 U.S. 113 (1973).", corpus_json=corpus
+    )
+    assert result["has_library"] is True
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes.get("authority_exists") == "pass"
+
+
+def test_as_of_is_honoured():
+    with open(os.path.join(LIBRARY, "versioned.json"), encoding="utf-8") as fh:
+        corpus = fh.read()
+    result = web.analyze(
+        "Notice is governed by 15 U.S.C. § 8888.",
+        corpus_json=corpus,
+        as_of="2026-01-01",
+    )
+    failed = [f["check"] for f in result["findings"] if f["outcome"] == "fail"]
+    assert "provision_amended_since" in failed
+
+
+def test_malformed_request_returns_an_error_not_an_exception():
+    assert "error" in json.loads(web.analyze_json("{not json"))
+    assert "error" in json.loads(web.analyze_json(json.dumps({"text": 42})))
+
+
+def test_bad_corpus_json_is_reported_not_raised():
+    result = json.loads(
+        web.analyze_json(json.dumps({"text": BRIEF, "corpus_json": "{broken"}))
+    )
+    assert "not valid JSON" in result["error"]
+
+
+def test_empty_document_does_not_crash():
+    result = web.analyze("")
+    assert result["counts"]["fail"] == 0
+    assert result["subjects"] == []
+
+
+def test_non_string_input_is_rejected():
+    with pytest.raises(TypeError):
+        web.analyze(None)  # type: ignore[arg-type]
+
+
+# --- the .docx path app.js uses ------------------------------------------
+
+
+def _docx_bytes(paragraphs):
+    ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    body = "".join(f"<w:p><w:r><w:t>{t}</w:t></w:r></w:p>" for t in paragraphs)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types/>')
+        z.writestr(
+            "word/document.xml",
+            f'<?xml version="1.0"?><w:document {ns}><w:body>{body}</w:body></w:document>',
+        )
+    return buf.getvalue()
+
+
+def test_docx_bytes_are_analyzed():
+    data = _docx_bytes(["Roe v. Wade, 410 U.S. 113 (1973)."])
+    result = web.analyze_docx_bytes(data, "brief.docx")
+    assert result["stats"]["case_citations"] == 1
+    assert result["document"] == "brief.docx"
+
+
+def test_docx_leaves_no_file_behind():
+    """The shredder claim: the bytes exist only long enough to be parsed."""
+    import tempfile
+
+    before = set(os.listdir(tempfile.gettempdir()))
+    web.analyze_docx_bytes(_docx_bytes(["Roe v. Wade, 410 U.S. 113 (1973)."]))
+    after = set(os.listdir(tempfile.gettempdir()))
+    assert not {p for p in after - before if p.startswith("lawbuster-doc-")}
+
+
+def test_docx_rejects_non_bytes():
+    with pytest.raises(TypeError):
+        web.analyze_docx_bytes("not bytes")  # type: ignore[arg-type]
+
+
+def test_a_corrupt_docx_raises_a_readable_error():
+    from lawbuster.extract import ExtractionError
+
+    with pytest.raises((ExtractionError, Exception)):
+        web.analyze_docx_bytes(b"this is not a zip file", "broken.docx")
+
+
+# --- prefetched lookups (the citation proxy path) ------------------------
+
+FOUND = {
+    "citation": "347 U.S. 483",
+    "status": "found",
+    "case_name": "Brown v. Board of Education of Topeka",
+    "court": "Supreme Court of the United States",
+    "date_filed": "1954-05-17",
+    "url": "https://www.courtlistener.com/opinion/105221/",
+}
+
+
+def test_extract_citations_returns_only_bare_citations():
+    """What leaves the browser must carry no names or surrounding prose."""
+    cites = web.extract_citations(
+        "Confidential: Acme Corp. v. Jane Doe settlement. "
+        "See Miranda v. Arizona, 347 U.S. 483, 495 (1954)."
+    )
+    assert cites == ["347 U.S. 483"]
+    for c in cites:
+        assert "Miranda" not in c and "Acme" not in c and "Doe" not in c
+
+
+def test_extract_citations_deduplicates_in_order():
+    cites = web.extract_citations(
+        "Roe v. Wade, 410 U.S. 113 (1973). Later Roe v. Wade, 410 U.S. 113, 153 "
+        "(1973). Then Brown, 347 U.S. 483 (1954)."
+    )
+    assert cites == ["410 U.S. 113", "347 U.S. 483"]
+
+
+def test_extract_citations_json_boundary():
+    out = json.loads(web.extract_citations_json(json.dumps({"text": "Roe v. Wade, 410 U.S. 113 (1973)."})))
+    assert out["citations"] == ["410 U.S. 113"]
+    assert "error" in json.loads(web.extract_citations_json("{bad"))
+
+
+def test_lookups_enable_the_existence_check():
+    result = web.analyze(
+        "Brown v. Board of Education, 347 U.S. 483 (1954).",
+        lookups=[FOUND],
+        lookups_comprehensive=True,
+        lookups_source="courtlistener",
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert result["has_library"] is True
+    assert outcomes["authority_exists"] == "pass"
+
+
+def test_lookups_catch_a_wrong_case_name():
+    """The valuable check, running through the proxy without JS logic."""
+    result = web.analyze(
+        "Miranda v. Arizona, 347 U.S. 483 (1954).",
+        lookups=[FOUND],
+        lookups_comprehensive=True,
+    )
+    bad = [f for f in result["findings"]
+           if f["check"] == "case_name_matches" and f["outcome"] == "fail"]
+    assert bad, "a real citation with the wrong name must fail"
+
+
+def test_lookups_never_imply_a_case_is_good_law():
+    """CourtListener has no treatment data, so the check must stay unverified."""
+    result = web.analyze(
+        "Brown v. Board of Education, 347 U.S. 483 (1954).",
+        lookups=[FOUND],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["negative_treatment"] == "skip"
+
+
+def test_lookups_never_imply_a_quote_was_checked():
+    result = web.analyze(
+        '"Separate educational facilities are inherently unequal." '
+        "Brown v. Board of Education, 347 U.S. 483, 495 (1954).",
+        lookups=[FOUND],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["quote_supported"] == "skip"
+
+
+def test_a_comprehensive_lookup_miss_is_a_failure():
+    result = web.analyze(
+        "Smith v. Jones, 601 F.3d 1122 (9th Cir. 2010).",
+        lookups=[{"citation": "601 F.3d 1122", "status": "not_found"}],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["authority_exists"] == "fail"
+
+
+def test_a_non_comprehensive_lookup_miss_is_only_unverified():
+    result = web.analyze(
+        "Smith v. Jones, 601 F.3d 1122 (9th Cir. 2010).",
+        lookups=[{"citation": "601 F.3d 1122", "status": "not_found"}],
+        lookups_comprehensive=False,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["authority_exists"] == "skip"
+
+
+def test_an_unavailable_lookup_is_unverified_not_fabricated():
+    """A rate-limited service must not make a real case look invented."""
+    result = web.analyze(
+        "Roe v. Wade, 410 U.S. 113 (1973).",
+        lookups=[{"citation": "410 U.S. 113", "status": "unavailable",
+                  "detail": "rate limited upstream"}],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["authority_exists"] == "skip"
+
+
+def test_a_citation_never_submitted_is_unverified():
+    result = web.analyze(
+        "Roe v. Wade, 410 U.S. 113 (1973). Brown, 347 U.S. 483 (1954).",
+        lookups=[FOUND],
+        lookups_comprehensive=True,
+    )
+    roe = [f for f in result["findings"]
+           if f["check"] == "authority_exists" and "410 U.S. 113" in f["subject"]]
+    assert roe and roe[0]["outcome"] == "skip"
+
+
+def test_malformed_lookup_entries_are_ignored_safely():
+    result = web.analyze(
+        "Roe v. Wade, 410 U.S. 113 (1973).",
+        lookups=["not a dict", {"status": "found"}, {"citation": "garbage"}],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["authority_exists"] == "skip"
+
+
+def test_corpus_and_lookups_stack_with_corpus_winning():
+    """The user's own authority list carries opinion text, so it goes first."""
+    with open(os.path.join(LIBRARY, "cases.json"), encoding="utf-8") as fh:
+        corpus = fh.read()
+    result = web.analyze(
+        '"Separate educational facilities are inherently unequal." '
+        "Brown v. Board of Education, 347 U.S. 483, 495 (1954).",
+        corpus_json=corpus,
+        lookups=[FOUND],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["quote_supported"] == "pass"
+
+
+# --- treatment overlay and opinion text ----------------------------------
+
+
+def test_curated_treatment_catches_a_major_overruling():
+    """Chevron must not sail through just because the source lacks treatment."""
+    result = web.analyze(
+        "The agency urges deference under Chevron U.S.A. Inc. v. Natural "
+        "Resources Defense Council, Inc., 467 U.S. 837 (1984).",
+        lookups=[{"citation": "467 U.S. 837", "status": "found",
+                  "case_name": "Chevron U.S.A. Inc. v. Natural Resources Defense Council, Inc.",
+                  "date_filed": "1984-06-25"}],
+        lookups_comprehensive=True,
+    )
+    bad = [f for f in result["findings"]
+           if f["check"] == "negative_treatment" and f["outcome"] == "fail"]
+    assert bad
+    assert "Loper Bright" in bad[0]["message"]
+
+
+def test_treatment_overlay_never_turns_silence_into_a_pass():
+    """A case the curated list does not cover must stay unverified."""
+    result = web.analyze(
+        "Bell Atlantic Corp. v. Twombly, 550 U.S. 544 (2007).",
+        lookups=[{"citation": "550 U.S. 544", "status": "found",
+                  "case_name": "Bell Atlantic Corp. v. Twombly",
+                  "date_filed": "2007-05-21"}],
+        lookups_comprehensive=True,
+    )
+    outcomes = [f["outcome"] for f in result["findings"]
+                if f["check"] == "negative_treatment"]
+    assert outcomes == ["skip"]
+
+
+def test_citations_needing_text_only_lists_quoted_ones():
+    wanted = web.citations_needing_text(
+        '"a quoted passage of some length here" Roe v. Wade, 410 U.S. 113 '
+        "(1973). Also Brown v. Board of Education, 347 U.S. 483 (1954)."
+    )
+    assert wanted == ["410 U.S. 113"]
+
+
+def test_extract_citations_json_reports_text_needs():
+    out = json.loads(web.extract_citations_json(json.dumps({
+        "text": '"a quoted passage of some length here" Roe v. Wade, 410 U.S. 113 (1973).'
+    })))
+    assert out["citations"] == ["410 U.S. 113"]
+    assert out["need_text"] == ["410 U.S. 113"]
+
+
+def test_supplied_opinion_text_enables_quote_checking():
+    result = web.analyze(
+        '"Separate educational facilities are inherently unequal." '
+        "Brown v. Board of Education, 347 U.S. 483 (1954).",
+        lookups=[{"citation": "347 U.S. 483", "status": "found",
+                  "case_name": "Brown v. Board of Education of Topeka",
+                  "date_filed": "1954-05-17",
+                  "text": "Separate educational facilities are inherently unequal.",
+                  "text_is_complete": True}],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["quote_supported"] == "pass"
+
+
+def test_a_fabricated_quote_fails_against_supplied_text():
+    result = web.analyze(
+        '"the court invented this sentence entirely" '
+        "Brown v. Board of Education, 347 U.S. 483 (1954).",
+        lookups=[{"citation": "347 U.S. 483", "status": "found",
+                  "case_name": "Brown v. Board of Education of Topeka",
+                  "text": "Separate educational facilities are inherently unequal.",
+                  "text_is_complete": True}],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["quote_supported"] == "fail"
+
+
+def test_truncated_text_cannot_produce_a_false_accusation():
+    """A quote missing from truncated text is unverified, never fabricated."""
+    result = web.analyze(
+        '"a passage that sits beyond the truncation point" '
+        "Brown v. Board of Education, 347 U.S. 483 (1954).",
+        lookups=[{"citation": "347 U.S. 483", "status": "found",
+                  "case_name": "Brown v. Board of Education of Topeka",
+                  "text": "Separate educational facilities are inherently unequal.",
+                  "text_is_complete": False, "truncated": True}],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["quote_supported"] == "skip"
+
+
+def test_text_without_the_completeness_flag_is_treated_as_an_excerpt():
+    result = web.analyze(
+        '"a passage not present in this excerpt at all" '
+        "Brown v. Board of Education, 347 U.S. 483 (1954).",
+        lookups=[{"citation": "347 U.S. 483", "status": "found",
+                  "case_name": "Brown v. Board of Education of Topeka",
+                  "text": "Separate educational facilities are inherently unequal."}],
+        lookups_comprehensive=True,
+    )
+    outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
+    assert outcomes["quote_supported"] == "skip"
