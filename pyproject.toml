@@ -32,7 +32,11 @@ dependencies = []
 #   CiteURL    -> a free public URL on every finding, so a flagged citation
 #                 links straight to CourtListener or Cornell LII.
 courts = ["courts-db>=0.10.9"]
-links = ["citeurl>=8.0"]
+# citeurl 12.x imports `markdown` but declares only `pyyaml`, so it is an
+# undeclared dependency on their side and has to be named here or the import
+# fails. CI found this; a local environment that happened to have markdown
+# installed hid it completely.
+links = ["citeurl>=12.0", "markdown>=3.0"]
 
 # Better citation extraction. NOT exercised by this project's test suite:
 # eyecite needs regex, pyahocorasick and fast-diff-match-patch, three C
@@ -42,14 +46,15 @@ links = ["citeurl>=8.0"]
 eyecite = ["eyecite>=2.6", "reporters-db>=3.2", "courts-db>=0.10.9"]
 
 # Everything that is tested, and nothing that is not.
-citations = ["courts-db>=0.10.9", "citeurl>=8.0"]
+citations = ["courts-db>=0.10.9", "citeurl>=12.0", "markdown>=3.0"]
 # Faster fuzzy matching on long opinions.
 fast = ["rapidfuzz>=3.0"]
 pdf = ["pypdf>=4.0"]
 dev = ["pytest>=7.0", "pytest-cov>=4.0"]
 all = [
     "courts-db>=0.10.9",
-    "citeurl>=8.0",
+    "citeurl>=12.0",
+    "markdown>=3.0",
     "eyecite>=2.6",
     "reporters-db>=3.2",
     "rapidfuzz>=3.0",
