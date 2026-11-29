@@ -3,8 +3,8 @@
 The same checker, in a pane beside the draft. Two things this does that the
 website cannot:
 
-1. **Reads the document in place** — nobody exports a PDF or uploads anything.
-2. **Takes you to the problem** — every finding has a *Show in document*
+1. **Reads the document in place**: nobody exports a PDF or uploads anything.
+2. **Takes you to the problem**: every finding has a *Show in document*
    button that selects the offending text in Word.
 
 The privacy architecture is unchanged, and it is the reason this is worth
@@ -17,7 +17,7 @@ privileged draft never leaves the machine. The manifest declares no
 **None of this has ever run.** There is no Word and no access to the Office
 CDN in the environment it was written in, so `taskpane.js` is written against
 the documented Office.js API and has never executed. The Python it calls is
-the tested core — 238 tests — but everything between Word and that core is
+the tested core, 238 tests, but everything between Word and that core is
 unverified.
 
 Where I would expect trouble first, in order:
@@ -47,7 +47,7 @@ That rewrites the manifest to point at your Pages deployment and mints a
 fresh add-in GUID. Then push, enable **Settings → Pages → Source: GitHub
 Actions**, and wait for the deploy.
 
-Check the pane loads in a plain browser first — it is faster to debug there
+Check the pane loads in a plain browser first, it is faster to debug there
 than inside Word:
 
 ```
@@ -59,15 +59,15 @@ checking is that Pyodide boots and the wheel installs.
 
 ## Sideloading
 
-**Word on the web** — easiest for a first test. Insert → Add-ins → Upload My
+**Word on the web**: easiest for a first test. Insert → Add-ins → Upload My
 Add-in → pick `manifest.xml`.
 
-**Windows** — put `manifest.xml` in a shared folder, then File → Options →
+**Windows**: put `manifest.xml` in a shared folder, then File → Options →
 Trust Center → Trust Center Settings → Trusted Add-in Catalogs, add the
 folder's path, tick *Show in Menu*, restart Word. The add-in appears under
 Insert → My Add-ins → Shared Folder.
 
-**Mac** — copy `manifest.xml` into:
+**Mac**: copy `manifest.xml` into:
 
 ```
 ~/Library/Containers/com.microsoft.Word/Data/Documents/wef/
@@ -82,7 +82,7 @@ Then: **Home → Veri-Cite → Check citations**.
 
 Same four-valued model as everywhere else. On a local install with no law
 library reachable, roughly half the checks run and the rest report
-*unverified* — never *passed*. The pane says so above the findings, because a
+*unverified*: never *passed*. The pane says so above the findings, because a
 lawyer who reads a clean pane as "my citations are real" has been misled by
 the tool rather than helped by it.
 
@@ -100,6 +100,6 @@ you control. The `configure.py` GUID is fine for sideloading but mint a
 stable one for submission and keep it.
 
 Worth knowing: this is where the commercial argument lives. A pane inside
-Word is the workflow lawyers actually have — the website asks them to export
+Word is the workflow lawyers actually have, the website asks them to export
 a PDF mid-draft, which they will not do. Everything else in this repo is
 infrastructure for this surface.

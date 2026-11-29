@@ -33,7 +33,7 @@ const CITATION_RE = /^\d{1,4} [A-Z][A-Za-z.' ]{0,18}(?:2d|3d|4th)? \d{1,5}$/;
 
 Anything that fails it is rejected with a 400 before any outbound call and
 without being logged. A body over 4 KB is rejected outright. So this endpoint
-**cannot** carry a document, a paragraph, a party name or a client reference —
+**cannot** carry a document, a paragraph, a party name or a client reference,
 not as a matter of policy but as a matter of shape, even if the front end were
 modified or hostile. That is a claim a reviewer can verify by reading one
 line, which is the only kind of privacy claim worth making.
@@ -71,7 +71,7 @@ id = "..."
 
 Both KV bindings are optional. Without `CITE_KV` nothing is cached and you
 will hit CourtListener far harder; without `RATE_KV` there is no rate
-limiting. Get a CourtListener token — unauthenticated callers are throttled,
+limiting. Get a CourtListener token, unauthenticated callers are throttled,
 and a public site without one will be blocked quickly and will be a poor
 citizen of a free service that other people depend on.
 
@@ -84,7 +84,7 @@ Four things, none of them done:
 
 1. Add the endpoint URL to `app.js`.
 2. Add an opt-in control. It must be **off by default** and must state
-   plainly what leaves the browser — the citations, not the document — because
+   plainly what leaves the browser, the citations, not the document, because
    the page's whole proposition is that nothing leaves. Changing that
    silently would be a betrayal of the one thing visitors are trusting.
 3. After `analyze`, collect the citation strings from `report.subjects`, POST

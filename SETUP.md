@@ -18,7 +18,7 @@ and point `site/addin/manifest.xml` at it instead.
 Before you click: the name. VERICITE is a live registered trademark owned by
 Turnitin, LLC (reg. 4880326, Class 42, incontestable), and its recorded
 pseudo mark is "VERI CITE". A private repo is one thing; a public one under
-that name is a step further. Renaming is one commit. Not legal advice — worth
+that name is a step further. Renaming is one commit. Not legal advice, but worth
 a trademark attorney's half hour before the name goes on a domain or an
 AppSource listing.
 
@@ -44,7 +44,7 @@ Faster to debug outside Word than inside it:
 https://chrissiamor.github.io/vericite/addin/taskpane.html
 ```
 
-It will say Office is missing — expected. What you are checking is that
+It will say Office is missing, which is expected. What you are checking is that
 Pyodide boots and the wheel installs without error. If that page works, the
 hard part works.
 
@@ -52,16 +52,16 @@ hard part works.
 
 The manifest is already configured for your deployment.
 
-**Word on the web** (easiest first test) — Insert → Add-ins → Upload My
+**Word on the web** (easiest first test), Insert → Add-ins → Upload My
 Add-in → `site/addin/manifest.xml`.
 
-**Mac** — copy the manifest into:
+**Mac**: copy the manifest into:
 ```
 ~/Library/Containers/com.microsoft.Word/Data/Documents/wef/
 ```
 Create `wef` if missing, restart Word, then Insert → My Add-ins.
 
-**Windows** — put the manifest in a folder, then File → Options → Trust
+**Windows**: put the manifest in a folder, then File → Options → Trust
 Center → Trust Center Settings → Trusted Add-in Catalogs, add that folder,
 tick *Show in Menu*, restart Word.
 
@@ -75,5 +75,5 @@ inside the Office webview, then `body.search()` for *Show in document*.
 
 Open your browser's Network tab while it runs. You should see requests for
 the pane, the stylesheet, the script and the WebAssembly runtime from
-jsDelivr — and no request carrying your document. That is the whole claim,
+jsDelivr, and no request carrying your document. That is the whole claim,
 and it is checkable.
