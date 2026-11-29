@@ -1,4 +1,4 @@
-/* Optional citation-lookup proxy — a Cloudflare Worker.
+/* Optional citation-lookup proxy, a Cloudflare Worker.
  *
  * NOT WIRED INTO THE SITE. The page works without it, and deploying it is a
  * deliberate decision with a privacy cost, so it ships separate and off.
@@ -14,7 +14,7 @@
  *   Every input must match CITATION_RE, a strict <volume> <reporter> <page>
  *   shape of at most 48 characters. Anything else is rejected before any
  *   network call. So this endpoint structurally cannot carry a document, a
- *   paragraph, a client name, or a sentence — not merely "does not", but
+ *   paragraph, a client name, or a sentence, not merely "does not", but
  *   cannot, even if the front end were modified or malicious. A reviewer can
  *   confirm that by reading one regular expression.
  *

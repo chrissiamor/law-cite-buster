@@ -16,7 +16,7 @@ pip install -e ".[all]" && python -m pytest tests/ -q   # 238 pass
 ```
 
 A bare install must always work. The package carries no required
-dependencies, and that is what lets it run in a browser through Pyodide — so
+dependencies, and that is what lets it run in a browser through Pyodide, so
 an optional library imported at module scope in the core is a bug, and CI
 fails on it.
 
@@ -31,7 +31,7 @@ Outcomes are four-valued, not two:
 | `PASS` | checked, and fine |
 | `FAIL` | checked, and wrong |
 | `WARN` | checked, and questionable |
-| `SKIP` | **not checked** — no library, no text, backend unreachable |
+| `SKIP` | **not checked**: no library, no text, backend unreachable |
 
 Most of the subtle work in this codebase is keeping `SKIP` and `FAIL` apart.
 Some worked examples, each of which has a test:
@@ -42,7 +42,7 @@ Some worked examples, each of which has a test:
   someone of inventing a quote on the basis of text you didn't fetch is the
   worst thing this tool could do.
 - A court that `courts-db` cannot resolve is `WARN`, not `FAIL`. The database
-  has gaps — `N.Y.` as a court is missing — so a miss is as likely to be a
+  has gaps, `N.Y.` as a court is missing, so a miss is as likely to be a
   data gap as an error.
 - `negative_treatment` is `SKIP` unless the source genuinely tracks
   overruling. No free source does. The curated list in
@@ -55,7 +55,7 @@ Some worked examples, each of which has a test:
    `Finding` objects. Set `needs_library=True` if it needs a corpus.
 2. Add it to that module's `CHECKS` tuple.
 3. Give it a two-letter abbreviation in `vericite/web.py` (`ABBREV`). CI
-   fails if two checks share one — the matrix becomes unreadable.
+   fails if two checks share one, because the matrix becomes unreadable.
 4. Test the failure case, the passing case, **and the unverifiable case**.
 
 A check must never raise. The runner converts an exception into a `SKIP` so
@@ -70,7 +70,7 @@ python tools/import_reporters.py reporters-db vericite/data/reporters.json
 ```
 
 Two override layers in `vericite/reporters.py` are deliberate and should
-survive a refresh — read the comments before removing either:
+survive a refresh, read the comments before removing either:
 
 - hand-verified year spans win for high-traffic reporters (upstream closes
   `F. Supp.` in 1988; the series ran to 1998)

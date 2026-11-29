@@ -28,7 +28,7 @@ catches are the ones that are embarrassing in public.
 The offline checks need one piece of real-world data: which reporters exist
 and when each series was publishing. That table is vendored from Free Law
 Project's [reporters-db](https://github.com/freelawproject/reporters-db) into
-`vericite/data/reporters.json` — 1,338 series with year spans — rather than
+`vericite/data/reporters.json`, 1,338 series with year spans, rather than
 taken as a dependency, so the format checks work with no package access and
 inside a browser.
 
@@ -42,8 +42,8 @@ python tools/import_reporters.py reporters-db vericite/data/reporters.json
 Two layers sit on top of the vendored data, both deliberate:
 
 - **Hand-verified spans win for high-traffic reporters.** A few boundaries in
-  the vendored set are earlier than the real ones — it closes `F. Supp.` in
-  1988, where the series ran to 1998 — and on a reporter that briefs cite
+  the vendored set are earlier than the real ones. It closes `F. Supp.` in
+  1988, where the series ran to 1998, and on a reporter that briefs cite
   constantly, a span closing too early means false accusations against good
   citations. The ~54 series in `_TABLE` override the import.
 - **`U.S.` is dated from 1790, not 1875.** reporters-db dates the edition from
@@ -99,7 +99,7 @@ Three bridges to the legal Python ecosystem. All optional, all degrading to
 |---|---|---|---|
 | `[courts]` | [courts-db](https://github.com/freelawproject/courts-db) | The `court_known` check: validates ~1,960 court abbreviations and reads each court's type | yes |
 | `[links]` | [CiteURL](https://github.com/raindrum/citeurl) | A free public URL on every finding | yes |
-| `[eyecite]` | [eyecite](https://github.com/freelawproject/eyecite) | Better citation extraction | **no — see below** |
+| `[eyecite]` | [eyecite](https://github.com/freelawproject/eyecite) | Better citation extraction | **no, see below** |
 
 **courts-db** does something the regexes can't. Its records carry each court's
 type, so "a district court in a circuit reporter" is decided on real data:
@@ -110,7 +110,7 @@ X FAIL [court_known] major line 3
     but F. Supp. 3d publishes trial decisions.
 ```
 
-A court it *cannot* resolve is a warning, not a failure — the database has
+A court it *cannot* resolve is a warning, not a failure. The database has
 gaps (`N.Y.` as a court is absent), so a miss is as likely to be a data gap as
 an error. Note that courts-db's own `find_court` matches full court *names* and
 rejects every real abbreviation; the bridge indexes `citation_string` instead.
@@ -120,7 +120,7 @@ and Cornell LII for statutes, so a flagged citation can be read without a
 subscription.
 
 **eyecite is the honest exception.** It needs `regex`, `pyahocorasick` and
-`fast-diff-match-patch` — three C extensions that would not build in the
+`fast-diff-match-patch`, three C extensions that would not build in the
 environment this package was written in. The bridge in `parse.py` is written
 against the documented API and **has never been run.** It is strictly
 optional, and a test asserts parsing is identical with and without it, so it
@@ -189,8 +189,8 @@ fourth outcome, and **`?` never counts as a pass**:
 |---|---|
 | `+` | checked, and fine |
 | `X` | checked, and wrong |
-| `!` | checked, and questionable — a near-verbatim quote, a year off by one |
-| `?` | **not checked** — no library, no full text, backend unreachable |
+| `!` | checked, and questionable: a near-verbatim quote, a year off by one |
+| `?` | **not checked**: no library, no full text, backend unreachable |
 
 Consequences that follow from this and that the test suite enforces:
 
@@ -216,7 +216,7 @@ Format and internal checks need nothing. The rest need a library.
 |---|---|---|
 | format | `reporter_known` | invented reporter abbreviations |
 | format | `volume_plausible` | volume numbers beyond what exists |
-| format | `series_year_consistent` | `601 F.2d 1122 (2019)` — F.2d ended in 1993 |
+| format | `series_year_consistent` | `601 F.2d 1122 (2019)`, and F.2d ended in 1993 |
 | format | `court_reporter_consistent` | a district court in a circuit reporter |
 | format | `pincite_sane` | pincites before the opinion's first page |
 | format | `year_not_future` | decisions dated after the document |
@@ -253,7 +253,7 @@ Three separate failures hide under "the law changed", and they need different
 checks:
 
 **The authority was overruled.** `negative_treatment` reports what the backend
-records — `Roe v. Wade` comes back flagged as overruled by *Dobbs*. It reports
+records, so `Roe v. Wade` comes back flagged as overruled by *Dobbs*. It reports
 `?` when the backend does not track treatment, which includes CourtListener.
 This check does not replace a citator.
 
@@ -276,7 +276,7 @@ notices it. Consider:
 > Fed. R. Civ. P. 26(b)(1).
 
 Every other check passes. The rule exists, the citation is correctly formed,
-the subsection is right, and the quotation is word-perfect — against the text
+the subsection is right, and the quotation is word-perfect, against the text
 deleted by the 2015 amendment, which replaced it with a proportionality
 standard. A checker that verified the citation and then the quotation against
 the current text would report "words not found", which is true and
@@ -309,14 +309,14 @@ amended" (`+`).
 
 With `--ecfr`, the history is fetched rather than declared: the eCFR serves
 dated snapshots, so Veri-Cite pulls the text in force on the document's date
-alongside the current text and compares them. No `--as-of` needed — the
+alongside the current text and compares them. No `--as-of` needed, because the
 document's own date is used when it has one.
 
 ## Law libraries
 
 Backends are tried in order until one gives a real answer.
 
-**`--corpus PATH`** — JSON or JSONL on disk, a single file or a directory.
+**`--corpus PATH`**: JSON or JSONL on disk, a single file or a directory.
 Point it at a matter's authorities, a bulk export, or a firm collection. Works
 offline.
 
@@ -341,15 +341,15 @@ off and misses degrade to `?`, which is the safe default.
 `tracks_treatment: true` says the records carry subsequent-treatment data, so
 an empty `treatment` list means "none recorded" rather than "not checked".
 
-**`--courtlistener`** — Free Law Project's corpus of published US case law.
+**`--courtlistener`**: Free Law Project's corpus of published US case law.
 Comprehensive, so its misses are real evidence. Supply a token via
 `--cl-token` or `$COURTLISTENER_TOKEN`; unauthenticated callers are rate
 limited. Returns opinion text, which is what makes `quote_supported` work.
 
-**`--ecfr`** — the eCFR's dated full-text endpoint, for `N C.F.R. § X`. With
+**`--ecfr`**: the eCFR's dated full-text endpoint, for `N C.F.R. § X`. With
 `--as-of YYYY-MM-DD` it checks the text as it stood on that date.
 
-**`--cache PATH`** — a JSON file of results. Makes reruns fast and the report
+**`--cache PATH`**: a JSON file of results. Makes reruns fast and the report
 reproducible and auditable. Only conclusive results are cached: caching an
 unreachable backend would turn one network blip into a permanently unverified
 citation.
@@ -381,13 +381,13 @@ unused definition, and an undefined term of art.
 Alpha. The offline checks, the local corpus backend, `.docx` extraction and
 the full check framework are exercised by 149 tests. The CourtListener and
 eCFR backends were written against the documented APIs but could not be
-exercised against the live services in the environment where this was built —
-treat their HTTP details as the part most likely to need a fix, and note that
+exercised against the live services in the environment where this was built.
+Treat their HTTP details as the part most likely to need a fix, and note that
 the three-valued return type means a broken backend degrades to `?` rather
 than to a false clean report.
 
 Coverage is US-centric: the reporter table and citation patterns assume US
-conventions. The architecture does not — a UK or EU citation parser and
+conventions. The architecture does not: a UK or EU citation parser and
 provider would drop in alongside.
 
 ```bash

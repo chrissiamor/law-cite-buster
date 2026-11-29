@@ -1,4 +1,4 @@
-# Veri-Cite — the public site
+# Veri-Cite, the public site
 
 A static page that checks a brief's citations with **nothing stored and nothing sent to a server**. The
 checker is the `vericite` Python package compiled to WebAssembly and run in
@@ -9,7 +9,7 @@ site/
   index.html          the page
   style.css           no framework, no build step
   app.js              extraction + rendering; the only unverified layer
-  config.js           deployment settings — the one file you edit
+  config.js           deployment settings, the one file you edit
   vendor/
     vericite-0.3.0-py3-none-any.whl
   proxy/              OPTIONAL citation-lookup worker, off by default
@@ -28,7 +28,7 @@ There is no build step, no bundler and no package.json.
 | Netlify Drop | no | Drag the `site/` folder onto app.netlify.com/drop. Live in seconds, HTTPS included. |
 | Cloudflare Pages (direct upload) | no | "Upload assets" instead of connecting a repo. Free, fast CDN. |
 | GitHub Pages | yes | Only worth it if you want version history and deploy-on-push. |
-| Your own host | no | Any static web server. Must be HTTPS — see below. |
+| Your own host | no | Any static web server. Must be HTTPS, see below. |
 
 If you do want it in a repo with deploy-on-push, that is easy to set up, but
 it is a convenience for you rather than a requirement for the site.
@@ -50,7 +50,7 @@ the page before using a real document.
 
 ## Serve it over HTTPS
 
-Not because the document travels — it does not — but because the *code* does.
+Not because the document travels, it does not, but because the *code* does.
 A page delivered over plain HTTP can be modified in transit, and modified code
 could be made to upload what this version keeps local. The page detects its
 own transport and shows a warning badge when it is not on HTTPS. Netlify,
@@ -83,7 +83,7 @@ Run against the example brief, which has nine planted errors:
 | Browser only, as shipped | 12 of 25 | 6 |
 | Plus citation lookup deployed | **24 of 25** | **18** |
 
-The browser-only column is not a broken tool — those 6 are real errors found
+The browser-only column is not a broken tool, those 6 are real errors found
 with no outside source at all, and they are the kind that get people
 sanctioned. But if you want the full set, the lookup is the single change that
 gets you there, and it takes about fifteen minutes.
@@ -121,8 +121,8 @@ still off by default.
 ### What that unlocks, and what stays unverified
 
 Unlocked: `authority_exists`, `case_name_matches`, `year_matches`,
-`court_matches`, `pincite_in_range`, and — because the worker returns opinion
-text for citations that carry quotations — `quote_supported` and
+`court_matches`, `pincite_in_range`, and, because the worker returns opinion
+text for citations that carry quotations, `quote_supported` and
 `quote_is_current_text`. That last pair is the most valuable thing here: it
 catches an invented quotation attached to a real, correctly-cited case.
 
@@ -143,8 +143,8 @@ off by default.
 ### Load your own authority list
 
 A visitor with a JSON file of the authorities their matter relies on loads it
-in the browser, exactly like the brief, and gets the whole suite — existence,
-quotation accuracy, amendment history — with **no network access at all**.
+in the browser, exactly like the brief, and gets the whole suite, existence,
+quotation accuracy, amendment history, with **no network access at all**.
 This is the better option where it is available, because it costs nothing in
 privacy. Record format is in the root README under "Law libraries"; the page
 itself shows a sample.
@@ -161,7 +161,7 @@ What travels is the result of a parse, not the document. `app.js` asks Python
 for the bare citation strings first, POSTs only those, and then shows the
 visitor the complete list of what left the tab. The worker refuses anything
 that is not citation-shaped, so the endpoint cannot carry prose even if the
-page were modified — see `proxy/README.md`.
+page were modified, see `proxy/README.md`.
 
 Two things to know before enabling it:
 
@@ -174,7 +174,7 @@ Two things to know before enabling it:
    label and the post-run panel are written to make that distinction clear,
    and the control is off by default so the choice is always the visitor's.
 
-Even with it on, `negative_treatment` stays unverified — CourtListener does
+Even with it on, `negative_treatment` stays unverified, CourtListener does
 not report overruling, and the merged result says so rather than implying a
 case is still good law.
 
@@ -182,8 +182,8 @@ case is still good law.
 
 The answers from the proxy are handed back to Python and replayed through the
 ordinary check suite by `providers/prefetched.py`. That is deliberate: it
-means `case_name_matches` — the check that catches a real citation carrying
-the wrong case name, which is the most dangerous failure of all — runs the
+means `case_name_matches`: the check that catches a real citation carrying
+the wrong case name, which is the most dangerous failure of all, runs the
 same tested code in the browser as on the command line. No check logic lives
 in JavaScript.
 
@@ -216,8 +216,8 @@ string in the footer comes from the package itself, so it updates on its own.
 
 `vericite.web` is covered by 20 tests, and the whole Python/JS boundary is
 one function, deliberately, so that the untested surface is small. But the
-browser integration itself — Pyodide booting, `micropip` installing the
-wheel, pdf.js extracting text — was written against the documented APIs and
+browser integration itself, Pyodide booting, `micropip` installing the
+wheel, pdf.js extracting text, was written against the documented APIs and
 could **not** be exercised, because the machine this was built on has no
 access to the CDNs. Run the local server above before putting it in front of
 anyone; if something is broken, it will be in that layer.

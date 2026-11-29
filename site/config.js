@@ -5,14 +5,14 @@
 
 window.VERICITE_CONFIG = {
 
-  /* Citation-lookup endpoint — the URL of the Cloudflare Worker in proxy/.
+  /* Citation-lookup endpoint, the URL of the Cloudflare Worker in proxy/.
    *
    * Leave it null and the page runs entirely offline: the "check whether each
    * case exists" option appears, explains that no endpoint is configured, and
    * stays disabled. That is the default, and it is a safe thing to ship.
    *
    * Set it and the option becomes available, OFF BY DEFAULT. A visitor who
-   * turns it on sends the bare citation strings from their document — not the
+   * turns it on sends the bare citation strings from their document, not the
    * document, not party names, not a sentence. The page shows them the exact
    * list afterwards.
    *
@@ -31,7 +31,7 @@ window.VERICITE_CONFIG = {
    *
    * True for CourtListener, which is comprehensive for published US case law,
    * so "not found" there is a real signal. Set false for any partial source,
-   * and misses will be reported as unverified instead — never as invented.
+   * and misses will be reported as unverified instead, never as invented.
    */
   citationProxyComprehensive: true,
 
