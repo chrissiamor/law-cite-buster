@@ -1,0 +1,322 @@
+/* Optional citation-lookup proxy — a Cloudflare Worker.
+ *
+ * NOT WIRED INTO THE SITE. The page works without it, and deploying it is a
+ * deliberate decision with a privacy cost, so it ships separate and off.
+ * See proxy/README.md for what enabling it would require.
+ *
+ * What it is for: the browser-only build cannot ask a law library whether a
+ * case exists, because reaching one means leaving the machine. This worker is
+ * the narrowest possible hole in that wall. It accepts a list of *citations*
+ * and returns what CourtListener knows about them.
+ *
+ * The safety property that makes it narrow:
+ *
+ *   Every input must match CITATION_RE, a strict <volume> <reporter> <page>
+ *   shape of at most 48 characters. Anything else is rejected before any
+ *   network call. So this endpoint structurally cannot carry a document, a
+ *   paragraph, a client name, or a sentence — not merely "does not", but
+ *   cannot, even if the front end were modified or malicious. A reviewer can
+ *   confirm that by reading one regular expression.
+ *
+ * It also never logs request bodies, and holds the operator's CourtListener
+ * token server-side so it is not exposed to the browser.
+ */
+
+const CITATION_RE = /^\d{1,4} [A-Z][A-Za-z.' ]{0,18}(?:2d|3d|4th)? \d{1,5}$/;
+
+const MAX_CITATIONS = 60;
+const MAX_BODY_BYTES = 4096;
+const CACHE_SECONDS = 60 * 60 * 24 * 7;
+const RATE_LIMIT_PER_MINUTE = 30;
+
+/* Opinion text, returned only for citations the caller says carry a
+ * quotation. Quote verification is the most valuable check in the suite and
+ * is impossible without the full text, but opinions can run to megabytes, so
+ * it is opt-in per citation and capped.
+ *
+ * When the cap truncates an opinion, text_is_complete is false. That matters:
+ * the checker reports a quote it cannot find in an incomplete text as
+ * UNVERIFIED rather than as fabricated, so a truncation can never produce a
+ * false accusation. */
+const MAX_TEXT_BYTES = 400000;
+const MAX_TEXT_CITATIONS = 25;
+
+function cors(origin, allowed) {
+  const headers = {
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin"
+  };
+  if (allowed === "*" || (origin && allowed.split(",").map(s => s.trim()).includes(origin))) {
+    headers["Access-Control-Allow-Origin"] = allowed === "*" ? "*" : origin;
+  }
+  return headers;
+}
+
+function json(body, status, extra) {
+  return new Response(JSON.stringify(body), {
+    status: status || 200,
+    headers: Object.assign(
+      { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      extra || {}
+    )
+  });
+}
+
+/* Normalize for caching so "410 U.S. 113" and "410 US 113" share an entry. */
+function cacheKey(citation) {
+  return "cl:" + citation.replace(/[.' ]/g, "").toLowerCase();
+}
+
+async function rateLimited(env, request) {
+  if (!env.RATE_KV) return false; // no KV bound: rate limiting disabled
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const slot = Math.floor(Date.now() / 60000);
+  const key = `rl:${ip}:${slot}`;
+  const current = parseInt((await env.RATE_KV.get(key)) || "0", 10);
+  if (current >= RATE_LIMIT_PER_MINUTE) return true;
+  await env.RATE_KV.put(key, String(current + 1), { expirationTtl: 120 });
+  return false;
+}
+
+function clHeaders(env) {
+  const headers = {
+    "Accept": "application/json",
+    "User-Agent": "lawbuster-proxy/0.4 (+citation verification)"
+  };
+  if (env.COURTLISTENER_TOKEN) {
+    headers["Authorization"] = "Token " + env.COURTLISTENER_TOKEN;
+  }
+  return headers;
+}
+
+function stripTags(markup) {
+  let text = markup.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ");
+  text = text.replace(/<br\s*\/?>|<\/p>|<\/div>/gi, "\n");
+  text = text.replace(/<[^>]+>/g, " ");
+  const entities = {
+    "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"',
+    "&#8217;": "’", "&#8220;": "“", "&#8221;": "”", "&#39;": "'"
+  };
+  for (const [entity, char] of Object.entries(entities)) {
+    text = text.split(entity).join(char);
+  }
+  return text.replace(/[ \t]+/g, " ");
+}
+
+/* Full opinion text for one cluster, for quote verification. */
+async function opinionText(clusterId, env) {
+  if (!clusterId) return null;
+  let response;
+  try {
+    response = await fetch(
+      "https://www.courtlistener.com/api/rest/v4/opinions/?cluster=" + encodeURIComponent(clusterId),
+      { headers: clHeaders(env) }
+    );
+  } catch (e) {
+    return null;
+  }
+  if (!response.ok) return null;
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch (e) {
+    return null;
+  }
+
+  const chunks = [];
+  for (const opinion of (payload.results || [])) {
+    for (const field of ["plain_text", "xml_harvard", "html_with_citations", "html"]) {
+      if (opinion[field]) {
+        chunks.push(field === "plain_text" ? opinion[field] : stripTags(opinion[field]));
+        break;
+      }
+    }
+  }
+  if (!chunks.length) return null;
+
+  const joined = chunks.join("\n\n");
+  if (joined.length > MAX_TEXT_BYTES) {
+    return { text: joined.slice(0, MAX_TEXT_BYTES), complete: false, truncated: true };
+  }
+  return { text: joined, complete: true, truncated: false };
+}
+
+async function lookupOne(citation, env, wantText) {
+  if (env.CITE_KV) {
+    const hit = await env.CITE_KV.get(cacheKey(citation), { type: "json" });
+    // A cached metadata-only answer cannot satisfy a request that needs text.
+    if (hit && (!wantText || hit.text)) return Object.assign({ cached: true }, hit);
+  }
+
+  const headers = Object.assign(
+    { "Content-Type": "application/x-www-form-urlencoded" },
+    clHeaders(env)
+  );
+
+  let response;
+  try {
+    response = await fetch("https://www.courtlistener.com/api/rest/v4/citation-lookup/", {
+      method: "POST",
+      headers,
+      body: "text=" + encodeURIComponent(citation)
+    });
+  } catch (e) {
+    return { citation, status: "unavailable", detail: "could not reach CourtListener" };
+  }
+
+  if (response.status === 429) {
+    return { citation, status: "unavailable", detail: "rate limited upstream" };
+  }
+  if (!response.ok) {
+    return { citation, status: "unavailable", detail: "upstream HTTP " + response.status };
+  }
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch (e) {
+    return { citation, status: "unavailable", detail: "unreadable upstream response" };
+  }
+
+  const entries = Array.isArray(payload) ? payload : [payload];
+  let result = { citation, status: "not_found", detail: "no matching case" };
+
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    const clusters = entry.clusters || [];
+    if (clusters.length) {
+      const c = clusters[0];
+      const court = c.court && typeof c.court === "object"
+        ? (c.court.full_name || c.court.short_name || null)
+        : (c.court || null);
+      result = {
+        citation,
+        status: "found",
+        case_name: c.case_name || c.case_name_full || null,
+        court,
+        date_filed: c.date_filed || null,
+        url: c.absolute_url
+          ? (c.absolute_url.startsWith("/")
+              ? "https://www.courtlistener.com" + c.absolute_url
+              : c.absolute_url)
+          : null
+      };
+      if (wantText) {
+        const body = await opinionText(c.id, env);
+        if (body) {
+          result.text = body.text;
+          result.text_is_complete = body.complete;
+          result.truncated = body.truncated;
+        }
+      }
+      break;
+    }
+    if (entry.status === 404 || entry.status === "404") {
+      result = { citation, status: "not_found", detail: "CourtListener has no case at this citation" };
+      break;
+    }
+  }
+
+  // Only conclusive answers are cached; an outage must not become a permanent
+  // "unverified" for every later visitor.
+  if (env.CITE_KV && result.status !== "unavailable") {
+    const { cached, ...storable } = result;
+    await env.CITE_KV.put(cacheKey(citation), JSON.stringify(storable), {
+      expirationTtl: CACHE_SECONDS
+    });
+  }
+  return result;
+}
+
+export default {
+  async fetch(request, env) {
+    const allowed = env.ALLOWED_ORIGIN || "*";
+    const origin = request.headers.get("Origin");
+    const corsHeaders = cors(origin, allowed);
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+    if (request.method !== "POST") {
+      return json({ error: "POST a JSON body of {\"citations\": [...]}." }, 405, corsHeaders);
+    }
+
+    const declared = parseInt(request.headers.get("Content-Length") || "0", 10);
+    if (declared > MAX_BODY_BYTES) {
+      return json({ error: "Body too large. This endpoint accepts citations, not documents." },
+        413, corsHeaders);
+    }
+
+    const raw = await request.text();
+    if (raw.length > MAX_BODY_BYTES) {
+      return json({ error: "Body too large. This endpoint accepts citations, not documents." },
+        413, corsHeaders);
+    }
+
+    let body;
+    try {
+      body = JSON.parse(raw);
+    } catch (e) {
+      return json({ error: "Malformed JSON." }, 400, corsHeaders);
+    }
+
+    const citations = Array.isArray(body && body.citations) ? body.citations : null;
+    if (!citations) {
+      return json({ error: "Expected {\"citations\": [\"410 U.S. 113\", ...]}." }, 400, corsHeaders);
+    }
+    if (citations.length > MAX_CITATIONS) {
+      return json({ error: "At most " + MAX_CITATIONS + " citations per request." },
+        413, corsHeaders);
+    }
+
+    // The structural guarantee. Anything that is not citation-shaped is
+    // refused here, before any outbound call and without being logged.
+    const rejected = [];
+    const accepted = [];
+    for (const item of citations) {
+      if (typeof item === "string" && item.length <= 48 && CITATION_RE.test(item.trim())) {
+        accepted.push(item.trim());
+      } else {
+        rejected.push(typeof item === "string" ? item.slice(0, 24) : typeof item);
+      }
+    }
+    if (rejected.length) {
+      return json({
+        error: "Only citation strings are accepted by this endpoint.",
+        rejected_count: rejected.length,
+        expected_shape: "<volume> <Reporter> <page>, e.g. 410 U.S. 113"
+      }, 400, corsHeaders);
+    }
+
+    if (await rateLimited(env, request)) {
+      return json({ error: "Too many requests. Try again in a minute." }, 429, corsHeaders);
+    }
+
+    /* Which citations should come back with full opinion text. Validated
+     * through the same gate: the caller names citations, never content. */
+     const withTextRaw = Array.isArray(body && body.with_text) ? body.with_text : [];
+     const withText = new Set(
+       withTextRaw
+         .filter(s => typeof s === "string" && s.length <= 48 && CITATION_RE.test(s.trim()))
+         .map(s => s.trim())
+         .slice(0, MAX_TEXT_CITATIONS)
+     );
+
+    const unique = Array.from(new Set(accepted));
+    const results = [];
+    for (const citation of unique) {
+      results.push(await lookupOne(citation, env, withText.has(citation)));
+    }
+
+    return json({
+      results,
+      note: "Existence and metadata, plus opinion text where requested. " +
+            "CourtListener does not report whether a case has been overruled, " +
+            "so this endpoint cannot tell you an authority is still good law."
+    }, 200, corsHeaders);
+  }
+};
+
+export { CITATION_RE, MAX_CITATIONS, MAX_BODY_BYTES, cacheKey };

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LawBuster — check a brief's citations without uploading it</title>
+<meta name="description" content="Checks legal citations, quotations and cross-references entirely inside your browser. The document is never uploaded." />
+<!--
+  Content Security Policy pinned to the two CDNs the page needs, with
+  connect-src limited to 'self' and those CDNs. There is no origin here that
+  could receive a document even if the page were modified to try, which is the
+  point: the privacy claim is enforced by the browser, not by a promise.
+-->
+<!--
+  If you configure a citation-lookup endpoint in config.js, add its origin to
+  connect-src below. The browser will block the request until you do, which is
+  deliberate: this one line is what makes the privacy claim enforceable rather
+  than a promise, so widening it should be a visible edit.
+    ... connect-src 'self' https://cdn.jsdelivr.net https://your-worker.workers.dev; ...
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self'; base-uri 'none'; form-action 'none'" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">⊟</span>
+      <div>
+        <h1>LawBuster</h1>
+        <p class="tagline">Mechanical checks on the citations in a brief</p>
+      </div>
+    </div>
+    <p class="badge" id="privacy-badge" data-state="pending">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="privacy-badge-text">Checking where your file goes…</span>
+    </p>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+
+  <section class="intro">
+    <p>
+      Drop in a brief and this page will check every citation it can:
+      whether the reporter exists, whether that series was publishing in the
+      year given, whether a pincite could fall inside the opinion, whether
+      the document contradicts itself, and whether its cross-references
+      resolve.
+    </p>
+    <p class="muted">
+      It does <strong>not</strong> tell you whether an authority supports the
+      point it is cited for. No tool can. A clean report is not a substitute
+      for reading the cases, and it does not replace a citator.
+    </p>
+  </section>
+
+  <section id="drop" class="drop" tabindex="0" role="button"
+           aria-describedby="drop-help">
+    <input type="file" id="file" accept=".pdf,.docx,.txt,.md" hidden />
+    <p class="drop-title">Choose a file, or drop one here</p>
+    <p id="drop-help" class="drop-help">PDF, Word (.docx), or plain text · processed in this tab</p>
+    <button type="button" id="browse" class="primary">Choose file</button>
+    <p class="drop-or">or <button type="button" id="try-sample" class="linklike">try a sample brief with planted errors</button></p>
+  </section>
+
+  <details class="options" id="options">
+    <summary>More checks <span class="muted small">— optional, both off by default</span></summary>
+
+    <div class="option">
+      <label class="opt-row">
+        <input type="checkbox" id="opt-lookup" />
+        <span>
+          <strong>Check whether each case exists</strong>
+          <span class="opt-note" id="opt-lookup-note"></span>
+        </span>
+      </label>
+    </div>
+
+    <div class="option">
+      <p class="opt-title"><strong>Use your own authority list</strong></p>
+      <p class="opt-note">
+        If you have a JSON file of the authorities this matter relies on, load
+        it and the full set of checks runs with no network at all — including
+        whether quoted words appear in the opinion, and whether a statute has
+        been amended. The file is read in this tab like the brief itself.
+        <a href="#" id="corpus-format">What the file looks like</a>
+      </p>
+      <p>
+        <input type="file" id="corpus-file" accept=".json,.jsonl" />
+        <button type="button" id="corpus-clear" class="linklike" hidden>remove</button>
+      </p>
+      <p class="opt-status" id="corpus-status" hidden></p>
+      <pre class="opt-sample" id="corpus-sample" hidden></pre>
+    </div>
+  </details>
+
+  <section id="status" class="status" hidden aria-live="polite"></section>
+
+  <section id="results" hidden>
+
+    <div class="verdict" id="verdict">
+      <div class="verdict-main">
+        <p class="verdict-word" id="verdict-word">—</p>
+        <p class="verdict-doc" id="verdict-doc"></p>
+      </div>
+      <dl class="tallies" id="tallies"></dl>
+    </div>
+
+    <div class="notice" id="unverified-notice" hidden>
+      <h2>What was not checked</h2>
+      <p id="unverified-text"></p>
+    </div>
+
+    <div class="notice sent" id="sent-notice" hidden>
+      <h2>What left your browser</h2>
+      <p id="sent-text"></p>
+      <pre id="sent-list"></pre>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2 id="findings-heading">Problems found</h2>
+        <div class="filters" id="filters" role="group" aria-label="Filter findings"></div>
+      </div>
+      <ol class="findings" id="findings"></ol>
+      <p class="empty" id="findings-empty" hidden>
+        Nothing failed. Note the unverified items above before relying on this.
+      </p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Every citation at a glance</h2>
+        <p class="muted small">A row goes red if anything on it failed. Hover a column for its name.</p>
+      </div>
+      <div class="matrix-scroll">
+        <table class="matrix" id="matrix"></table>
+      </div>
+      <ul class="legend" id="legend"></ul>
+    </section>
+
+    <div class="actions">
+      <button type="button" id="download-json" class="secondary">Download report (JSON)</button>
+      <button type="button" id="download-md" class="secondary">Download report (Markdown)</button>
+      <button type="button" id="shred" class="danger">Clear and forget this document</button>
+    </div>
+
+  </section>
+
+  <section class="panel privacy-detail">
+    <h2>Why nothing is uploaded</h2>
+    <p>
+      The checker is a Python package compiled to WebAssembly and run inside
+      this tab. Your file is read by the browser, parsed in page memory, and
+      discarded when you close the tab or press
+      <em>Clear and forget this document</em>. There is no account, no
+      database and no server-side log, because there is no server that ever
+      receives the file.
+    </p>
+    <p>
+      You do not have to take that on trust. Open your browser's developer
+      tools, go to the Network tab, and run a document through. You will see
+      requests for this page, the stylesheet, the script, and the
+      WebAssembly runtime from jsDelivr — and no request carrying your
+      document. The page also sets a Content Security Policy that permits
+      connections only to itself and that CDN, so a modified page could not
+      send your file elsewhere without you seeing the policy change.
+    </p>
+    <p class="muted">
+      One consequence worth understanding: because nothing leaves your
+      machine, this page cannot ask a law library whether a case exists.
+      Those checks are reported as <em>unverified</em>, never as passed. See
+      <a href="#" id="show-catalogue">the full list of checks</a>.
+    </p>
+    <div id="catalogue" hidden></div>
+  </section>
+
+</main>
+
+<footer class="wrap foot">
+  <p>
+    LawBuster <span id="version">·</span> · MIT licensed ·
+    <a href="https://github.com/">source</a>
+  </p>
+  <p class="muted small">
+    Not legal advice. This page performs mechanical checks and will miss
+    errors; it is not a citator and does not establish whether an authority
+    remains good law. Verify anything you rely on against the reporter itself.
+  </p>
+</footer>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
