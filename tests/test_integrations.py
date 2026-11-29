@@ -196,16 +196,54 @@ def test_urls_survive_serialization():
 # --- eyecite --------------------------------------------------------------
 
 
-def test_eyecite_bridge_is_optional_and_does_not_change_verdicts():
-    """The bridge has never been run: its C dependencies would not build here.
+def test_eyecite_can_add_citations_but_never_degrade_one():
+    """eyecite must be purely additive.
 
-    What is asserted is the only thing that matters without it: parsing works
-    identically whether or not eyecite is consulted, so the package can never
-    be load-bearing.
+    An earlier version ran eyecite first and let it claim spans. Its
+    citations carry a court identifier ("ca9") rather than the parenthetical
+    as written, and no parenthetical at all, so every citation it claimed
+    arrived without a usable court -- and because the span was taken, the
+    tested regex pass never saw it. Both court checks silently degraded from
+    FAIL to PASS: a checker calling bad citations fine.
+
+    The original version of this test compared only base citations and so
+    passed while that was happening. It now compares every field the checks
+    actually read, which is what makes it a guard rather than a formality.
     """
     from vericite.parse import parse_document
 
-    text = "See Roe v. Wade, 410 U.S. 113, 153 (1973); Smith v. Jones, 601 F.3d 1122 (9th Cir. 2010)."
+    text = (
+        "See Roe v. Wade, 410 U.S. 113, 153 (1973); "
+        "Smith v. Jones, 601 F.3d 1122, 1130 (9th Cir. 2010); "
+        "Doe v. Roe, 892 F. Supp. 3d 445 (2d Cir. 2021)."
+    )
     with_bridge = parse_document(text, use_eyecite=True)
     without = parse_document(text, use_eyecite=False)
-    assert [c.base for c in with_bridge.cases] == [c.base for c in without.cases]
+
+    def fields(doc):
+        return {
+            c.base: (c.court, c.year, c.pincite, c.case_name, c.reporter)
+            for c in doc.cases
+        }
+
+    a, b = fields(with_bridge), fields(without)
+    # eyecite may add citations the regex missed, never remove or weaken one.
+    for base, values in b.items():
+        assert base in a, f"eyecite lost {base}"
+        assert a[base] == values, (
+            f"eyecite degraded {base}: {a[base]} != {values}"
+        )
+
+
+def test_court_parentheticals_survive_whichever_parser_runs():
+    """The specific regression CI caught, asserted directly."""
+    import vericite
+    from vericite.core import Outcome
+
+    report = vericite.bust(
+        "Doe v. Roe, 892 F. Supp. 3d 445 (2d Cir. 2021).", all_checks=True
+    )
+    assert Outcome.FAIL in outcomes(report, "court_reporter_consistent"), (
+        "a district-court reporter with an appellate parenthetical must fail "
+        "regardless of which parser found the citation"
+    )
