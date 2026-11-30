@@ -260,6 +260,10 @@ tbody tr[data-v=skip] .rl{color:var(--quiet)} tbody tr[data-v=pass] .rl{color:va
 .ckl b{color:var(--ink); font-weight:500; font-family:var(--mono); font-size:13.5px}
 .steps{margin:0; padding-left:22px; font-size:15px}
 .steps li{padding:6px 0}
+.muted{margin-top:18px; font-size:14.5px; color:var(--quiet)}
+.muted b{color:var(--body); font-weight:500}
+.dl{margin:22px 0 26px}
+a.btn{display:inline-block; text-decoration:none; border-bottom:0}
 .steps code,.inline-code{font:400 13px/1.5 var(--mono); background:var(--mist); padding:2px 6px; overflow-wrap:anywhere}
 .opt{border-top:1px solid var(--rule); padding-top:20px; margin-top:26px}
 .opt-row{display:grid; grid-template-columns:20px 1fr; gap:12px; align-items:start}
@@ -484,30 +488,60 @@ footer .credit{margin-top:26px; color:var(--quiet)}
 
   <div class="tabpanel" role="tabpanel" id="p-word" aria-labelledby="tab-word" hidden>
     <div class="full">
-      <h3>Install it</h3>
-        <p style="margin-bottom:14px">
-          Word on the web is the quickest route and needs no setup on your
-          machine.
-        </p>
-        <ol class="steps">
-          <li>In Word, open <span class="inline-code">Insert &rarr; Add-ins</span></li>
-          <li>Choose <span class="inline-code">Upload My Add-in</span></li>
-          <li>Pick <span class="inline-code">manifest.xml</span> from the repository</li>
-          <li>The pane opens from <span class="inline-code">Home &rarr; Veri-Cite</span></li>
-        </ol>
-        <p style="margin-top:20px;font-size:14.5px">
-          <b style="color:var(--ink);font-weight:500">Desktop Word</b> needs the
-          manifest in a trusted folder first: on Mac, drop it into
-          <span class="inline-code">~/Library/Containers/com.microsoft.Word/Data/Documents/wef/</span>
-          and restart. On Windows, add its folder under
-          <span class="inline-code">Trust Center &rarr; Trusted Add-in Catalogs</span>,
-          tick <em>Show in Menu</em>, and restart.
-        </p>
-        <p style="margin-top:16px;font-size:14.5px;color:var(--quiet)">
-          Nothing is published to the Office store yet, so this is a sideload:
-          you point Word at the manifest rather than searching for it.
-        </p>
-      </div>
+      <h3>Install it in Word</h3>
+      <p>
+        Word on the web is the quickest route and needs nothing installed on
+        your machine. It takes about a minute.
+      </p>
+
+      <p class="dl">
+        <a class="btn" href="addin/manifest.xml" download="vericite-manifest.xml">Download manifest.xml</a>
+      </p>
+
+      <ol class="steps">
+        <li>
+          Download the file above. If your browser saves it as
+          <span class="inline-code">manifest.xml.txt</span>, rename it so it
+          ends in <span class="inline-code">.xml</span>.
+        </li>
+        <li>Open a document in Word on the web and go to the <span class="inline-code">Insert</span> tab.</li>
+        <li>
+          Click <span class="inline-code">Add-ins</span>. If you cannot see it,
+          widen the window, or open the <span class="inline-code">&#8964;</span>
+          menu at the right-hand end of the ribbon.
+        </li>
+        <li>Choose <span class="inline-code">Upload My Add-in</span>, then <span class="inline-code">Browse</span>.</li>
+        <li>Pick the file you downloaded and click <span class="inline-code">Upload</span>.</li>
+        <li>The pane opens. From then on it is on the <span class="inline-code">Home</span> tab as <b>Veri&#8209;Cite</b>.</li>
+      </ol>
+
+      <p class="muted">
+        The first run downloads about 10 MB of runtime, once per browser.
+        Word keeps a sideloaded add-in in that browser's storage, so clearing
+        it means uploading the file again.
+      </p>
+
+      <p class="muted">
+        <b>No Add-ins button anywhere?</b> Many workplaces and universities
+        switch add-ins off for the whole organisation, and you cannot override
+        that from here. A personal Microsoft account is not covered by that
+        policy, and desktop Word does not need it at all.
+      </p>
+
+      <p class="muted">
+        <b>Desktop Word</b> wants the manifest in a folder it already trusts.
+        On Mac, put it in
+        <span class="inline-code">~/Library/Containers/com.microsoft.Word/Data/Documents/wef/</span>
+        and restart Word. On Windows, add the containing folder under
+        <span class="inline-code">Trust Center &rarr; Trusted Add-in Catalogs</span>,
+        tick <em>Show in Menu</em>, and restart. Then open
+        <span class="inline-code">Insert &rarr; Add-ins &rarr; My Add-ins</span>.
+      </p>
+
+      <p class="muted">
+        Veri&#8209;Cite is not in the Office store, so this is a sideload: you
+        point Word at the manifest rather than searching for it.
+      </p>
     </div>
   </div>
 
