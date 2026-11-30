@@ -70,6 +70,12 @@ button.link {
   text-decoration: underline; font-size: 12px;
 }
 button.link:disabled { color: var(--text-2); text-decoration: none; cursor: default; }
+/* A disabled control has to read as disabled. Without this the primary
+   button keeps its full colour when the pane cannot reach Word, which is
+   the same dead-but-inviting control the guard exists to prevent. */
+button:disabled { opacity: .45; cursor: default; }
+button:disabled:hover { border-color: var(--line); filter: none; }
+button.link:disabled { opacity: 1; }
 a.link { color: var(--accent); font-size: 12px; }
 
 .status {
