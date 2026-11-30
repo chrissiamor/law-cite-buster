@@ -23,6 +23,89 @@
   var LABEL = { fail: "FAIL", warn: "WARN", skip: "UNVERIFIED", pass: "PASS" };
   var GLYPH = { fail: "\u2715", warn: "!", skip: "?", pass: "\u2713" };
 
+  /* ---------------- optional citation lookup ----------------
+   *
+   * Five checks cannot be answered from data bundled with the page, because
+   * answering them means asking a law library whether a case exists. That is
+   * the one thing this page otherwise never does, so it is opt-in, off by
+   * default, and routed through a proxy that structurally cannot carry a
+   * document: see site/proxy/worker.js and its CITATION_RE.
+   *
+   * A failed lookup must never become a pass. Every path out of here either
+   * returns real answers or returns null and sets lookupWarning, and null
+   * leaves those checks reporting UNVERIFIED exactly as they do offline. */
+
+  var CONFIG = (typeof window !== "undefined" && window.LAWCITEBUSTER_CONFIG) || {};
+  var lookupWarning = null;
+
+  function proxyUrl() {
+    var url = CONFIG.citationProxy;
+    return (typeof url === "string" && /^https:\/\//.test(url)) ? url : null;
+  }
+
+  function lookupFailureMessage(err) {
+    var message = (err && err.message) ? err.message : String(err);
+    if (/Failed to fetch|NetworkError|load failed/i.test(message)) {
+      return "The existence check could not run: the lookup service was " +
+        "unreachable. If you have just configured it, check that its origin " +
+        "is also listed in this page's Content Security Policy. Everything " +
+        "below is the offline result, so those citations are unverified.";
+    }
+    return "The existence check could not run (" + message + "). Everything " +
+      "below is the offline result, so those citations are unverified.";
+  }
+
+  /* Two steps on purpose. Python parses the document and hands back bare
+   * citation strings; those strings, and nothing else, are what gets POSTed.
+   * The document cannot reach the network call because it is never in the
+   * payload: the payload is built from the parse result. */
+  function maybeLookup(text) {
+    var url = proxyUrl();
+    var wanted = el("opt-lookup") && el("opt-lookup").checked;
+    state.sentCitations = null;
+    if (!url || !wanted) { return Promise.resolve(null); }
+
+    var py = state.py;
+    py.globals.set("_scan", JSON.stringify({ text: text }));
+    return py.runPythonAsync("web.extract_citations_json(_scan)")
+      .then(function (raw) {
+        py.globals.set("_scan", null);
+        var parsed = JSON.parse(raw) || {};
+        var citations = parsed.citations || [];
+        // Opinion text is asked for only where a quotation hangs off the
+        // citation: opinions are large and most citations do not need one.
+        var needText = parsed.need_text || [];
+        if (!citations.length) { return null; }
+        status(
+          "Looking up " + citations.length + " citation" +
+          (citations.length === 1 ? "" : "s") +
+          (needText.length ? ", with opinion text for " + needText.length : "") + "\u2026",
+          { progress: .93 }
+        );
+        return fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ citations: citations, with_text: needText })
+        }).then(function (response) {
+          if (!response.ok) {
+            return response.json().catch(function () { return {}; })
+              .then(function (body) {
+                throw new Error(body.error || ("lookup service returned " + response.status));
+              });
+          }
+          return response.json();
+        }).then(function (body) {
+          state.sentCitations = citations;
+          return (body && body.results) || null;
+        });
+      })
+      .catch(function (err) {
+        state.sentCitations = null;
+        lookupWarning = lookupFailureMessage(err);
+        return null;
+      });
+  }
+
   /* ---------------- status ---------------- */
 
   function status(msg, opts) {
@@ -214,13 +297,26 @@
       return;
     }
     status("Checking " + text.length.toLocaleString() + " characters\u2026", { progress: .9 });
-    var req = JSON.stringify({ text: text, name: name, corpus_json: state.corpusJson });
-    text = null;
+    lookupWarning = null;
     var py = state.py;
-    py.globals.set("_req", req);
-    return py.runPythonAsync("web.analyze_json(_req)").then(function (raw) {
-      py.globals.set("_req", null);
-      finish(raw);
+    return maybeLookup(text).then(function (lookups) {
+      var req = JSON.stringify({
+        text: text,
+        name: name,
+        corpus_json: state.corpusJson,
+        lookups: lookups,
+        // Only a comprehensive source may call a citation fake. An operator
+        // pointing this at a partial corpus must say so in config.js, or a
+        // missing case would be reported as invented.
+        lookups_comprehensive: CONFIG.citationProxyComprehensive !== false,
+        lookups_source: CONFIG.citationProxyLabel || "lookup service"
+      });
+      text = null;
+      py.globals.set("_req", req);
+      return py.runPythonAsync("web.analyze_json(_req)").then(function (raw) {
+        py.globals.set("_req", null);
+        finish(raw);
+      });
     });
   }
 
@@ -322,12 +418,16 @@
 
   function renderGap(rep) {
     var box = el("unverified-notice");
-    if (!rep.counts.skip) { box.hidden = true; return; }
+    if (!rep.counts.skip && !lookupWarning) { box.hidden = true; return; }
     box.hidden = false;
     var missing = (rep.library_checks || []).filter(function (n) {
       return (rep.checks_not_run || []).indexOf(n) !== -1;
     });
     var parts = [];
+    // A lookup that failed is the first thing to say: without it the reader
+    // would read "these need a law library" as a configuration fact rather
+    // than as something that broke on this run.
+    if (lookupWarning) { parts.push(lookupWarning); }
     if (missing.length && !rep.has_library) {
       parts.push(rep.checks_run.length + " checks ran and are listed below \u2014 " +
         "reporter validity, series dates, courts, pincites, internal " +
@@ -349,9 +449,13 @@
     var box = el("sent-notice");
     if (!state.sentCitations || !state.sentCitations.length) { box.hidden = true; return; }
     box.hidden = false;
+    var host;
+    try { host = new URL(proxyUrl()).host; } catch (e) { host = "the lookup service"; }
     el("sent-text").textContent =
-      state.sentCitations.length + " citation strings were sent for lookup. " +
-      "Your document was not. This is the complete list of what left this tab:";
+      "You turned on the existence check, so " + state.sentCitations.length +
+      " citation strings were sent to " + host + " and checked against " +
+      (CONFIG.citationProxyLabel || "a law library") + ". Your document was " +
+      "not sent. This is the complete list of what left this tab:";
     el("sent-list").textContent = state.sentCitations.join("\n");
   }
 
@@ -572,6 +676,7 @@
   function shred() {
     state.report = null; state.filename = null;
     state.filter = "all"; state.sentCitations = null;
+    lookupWarning = null;
     el("file").value = "";
     el("results").hidden = true;
     ["findings", "matrix", "legend", "tallies", "filters", "sent-list"]
@@ -648,11 +753,23 @@
   }], null, 2);
 
   function initOptions() {
-    el("opt-lookup").disabled = true;
-    el("opt-lookup-note").textContent =
-      "No lookup service is wired into this page, so it cannot ask a " +
-      "library whether a case exists. Load your own authority list below " +
-      "and those checks run here, with no network access at all.";
+    var url = proxyUrl();
+    if (url) {
+      var host;
+      try { host = new URL(url).host; } catch (e) { host = url; }
+      el("opt-lookup").disabled = false;
+      el("opt-lookup-note").textContent =
+        "Sends only the citation strings from your document, such as " +
+        "“410 U.S. 113”, to " + host + ". Your document is not sent, " +
+        "and the page lists exactly what was afterwards. Leave this off and " +
+        "nothing at all leaves this tab.";
+    } else {
+      el("opt-lookup").disabled = true;
+      el("opt-lookup-note").textContent =
+        "No lookup service is wired into this page, so it cannot ask a " +
+        "library whether a case exists. Load your own authority list below " +
+        "and those checks run here, with no network access at all.";
+    }
 
     el("corpus-format").addEventListener("click", function () {
       var box = el("corpus-sample");

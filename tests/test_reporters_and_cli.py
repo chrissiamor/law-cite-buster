@@ -329,7 +329,7 @@ def test_long_tail_reporters_skip_the_volume_check():
     assert rep.volume_plausible(9999) is True
 
 
-def test_vendored_data_carries_its_licence_notice():
+def test_vendored_data_carries_its_license_notice():
     import json
     import os
 

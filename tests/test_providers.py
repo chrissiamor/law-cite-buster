@@ -206,7 +206,7 @@ def test_cache_refuses_to_store_unavailable_results(tmp_path):
     assert len(cache) == 0
 
 
-def test_cache_honours_ttl(tmp_path):
+def test_cache_honors_ttl(tmp_path):
     path = str(tmp_path / "c.json")
     cache = FileCache(path)
     cache.set("case:1", LookupResult.missing("gone"))

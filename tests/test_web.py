@@ -104,7 +104,7 @@ def test_user_supplied_corpus_enables_library_checks():
     assert outcomes.get("authority_exists") == "pass"
 
 
-def test_as_of_is_honoured():
+def test_as_of_is_honored():
     with open(os.path.join(LIBRARY, "versioned.json"), encoding="utf-8") as fh:
         corpus = fh.read()
     result = web.analyze(
