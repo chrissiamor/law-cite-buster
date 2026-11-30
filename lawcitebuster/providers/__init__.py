@@ -92,7 +92,7 @@ class Authority:
     #: Set by a source that genuinely tracks subsequent treatment, so that an
     #: empty ``treatment`` list means "none recorded" rather than "not
     #: checked". No free case-law source sets this; the curated overlay in
-    #: vericite.treatment sets it only for citations it actually lists.
+    #: lawcitebuster.treatment sets it only for citations it actually lists.
     tracks_treatment: bool = False
     raw: dict[str, Any] = field(default_factory=dict)
 

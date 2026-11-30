@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "veri-cite"
+name = "law-cite-buster"
 version = "0.7.0"
 description = "Plausibility and fact checks for legal documents, in the spirit of PoseBusters"
 readme = "README.md"
@@ -62,15 +62,15 @@ all = [
 ]
 
 [project.scripts]
-vericite = "vericite.cli:main"
+lawcitebuster = "lawcitebuster.cli:main"
 
 [tool.setuptools]
-packages = ["vericite", "vericite.checks", "vericite.providers"]
+packages = ["lawcitebuster", "lawcitebuster.checks", "lawcitebuster.providers"]
 
 # The curated negative-treatment list is data, not code, and must ship inside
 # the wheel so the browser build gets it too.
 [tool.setuptools.package-data]
-vericite = ["data/*.json"]
+lawcitebuster = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

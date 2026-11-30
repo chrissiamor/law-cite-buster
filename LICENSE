@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Veri-Cite contributors
+Copyright (c) 2026 Law-Cite-Buster contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -22,6 +22,6 @@ SOFTWARE.
 
 ---
 
-Reporter data in vericite/data/reporters.json is derived from Free Law
+Reporter data in lawcitebuster/data/reporters.json is derived from Free Law
 Project's reporters-db and is used under the BSD 2-Clause License. See
 LICENSES/reporters-db.txt for the full notice.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from vericite.parse import parse_document
+from lawcitebuster.parse import parse_document
 
 
 def cites(text: str):

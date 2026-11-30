@@ -98,7 +98,7 @@ class PrefetchedProvider:
                     text_is_complete=complete,
                     # Treatment is never populated here: no free case-law
                     # source reports it. The curated overlay in
-                    # vericite.treatment fills in what it can, and anything
+                    # lawcitebuster.treatment fills in what it can, and anything
                     # it does not list stays unverified.
                     treatment=[],
                     raw={"via": self.source, "truncated": bool(entry.get("truncated"))},

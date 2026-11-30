@@ -32,7 +32,7 @@ from typing import Any
 from . import Authority, LookupResult, normalize_reporter
 
 API_ROOT = "https://www.courtlistener.com/api/rest/v4"
-USER_AGENT = "vericite/0.1 (+citation verification)"
+USER_AGENT = "lawcitebuster/0.1 (+citation verification)"
 
 
 class CourtListenerProvider:

@@ -3,7 +3,7 @@
  * Edit this file after deploying; nothing else needs changing.
  */
 
-window.VERICITE_CONFIG = {
+window.LAWCITEBUSTER_CONFIG = {
 
   /* Citation-lookup endpoint, the URL of the Cloudflare Worker in proxy/.
    *
@@ -23,7 +23,7 @@ window.VERICITE_CONFIG = {
    * browser will block the request. That is deliberate friction: widening the
    * policy should be a visible, considered edit.
    *
-   *   citationProxy: "https://vericite-citations.example.workers.dev",
+   *   citationProxy: "https://lawcitebuster-citations.example.workers.dev",
    */
   citationProxy: null,
 

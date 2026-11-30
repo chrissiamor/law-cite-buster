@@ -1,6 +1,6 @@
 """Tests for the browser-facing adapter.
 
-The whole Python/JS boundary is vericite.web, so these tests cover the only
+The whole Python/JS boundary is lawcitebuster.web, so these tests cover the only
 part of the site that can be exercised without a browser. They assert the
 exact calls app.js makes.
 """
@@ -14,7 +14,7 @@ import zipfile
 
 import pytest
 
-from vericite import web
+from lawcitebuster import web
 
 LIBRARY = os.path.join(os.path.dirname(__file__), "..", "examples", "library")
 
@@ -169,7 +169,7 @@ def test_docx_leaves_no_file_behind():
     before = set(os.listdir(tempfile.gettempdir()))
     web.analyze_docx_bytes(_docx_bytes(["Roe v. Wade, 410 U.S. 113 (1973)."]))
     after = set(os.listdir(tempfile.gettempdir()))
-    assert not {p for p in after - before if p.startswith("vericite-doc-")}
+    assert not {p for p in after - before if p.startswith("lawcitebuster-doc-")}
 
 
 def test_docx_rejects_non_bytes():
@@ -178,7 +178,7 @@ def test_docx_rejects_non_bytes():
 
 
 def test_a_corrupt_docx_raises_a_readable_error():
-    from vericite.extract import ExtractionError
+    from lawcitebuster.extract import ExtractionError
 
     with pytest.raises((ExtractionError, Exception)):
         web.analyze_docx_bytes(b"this is not a zip file", "broken.docx")

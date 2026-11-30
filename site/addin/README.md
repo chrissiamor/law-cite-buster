@@ -1,4 +1,4 @@
-# Veri-Cite for Word
+# Law-Cite-Buster for Word
 
 The same checker, in a pane beside the draft. Two things this does that the
 website cannot:
@@ -51,7 +51,7 @@ Check the pane loads in a plain browser first, it is faster to debug there
 than inside Word:
 
 ```
-https://<you>.github.io/vericite/addin/taskpane.html
+https://<you>.github.io/lawcitebuster/addin/taskpane.html
 ```
 
 It will report that Office is missing, which is expected; what you are
@@ -76,7 +76,7 @@ Insert → My Add-ins → Shared Folder.
 Create `wef` if it isn't there, then restart Word. It appears under Insert →
 My Add-ins.
 
-Then: **Home → Veri-Cite → Check citations**.
+Then: **Home → Law-Cite-Buster → Check citations**.
 
 ## What a user sees
 
@@ -88,7 +88,7 @@ the tool rather than helped by it.
 
 ## If you ship this
 
-The icons are the Veri-Cite mark, generated from `site/brand/tile.svg`: a check
+The icons are the Law-Cite-Buster mark, generated from `site/brand/tile.svg`: a check
 inside parentheses, reversed out of a claret tile. The 16px icon is a separate
 drawing (`site/brand/favicon.svg`) that drops the parentheses, because three
 thin strokes smear together at that size. Regenerate any size with:

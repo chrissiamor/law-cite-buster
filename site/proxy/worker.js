@@ -82,7 +82,7 @@ async function rateLimited(env, request) {
 function clHeaders(env) {
   const headers = {
     "Accept": "application/json",
-    "User-Agent": "vericite-proxy/0.4 (+citation verification)"
+    "User-Agent": "lawcitebuster-proxy/0.4 (+citation verification)"
   };
   if (env.COURTLISTENER_TOKEN) {
     headers["Authorization"] = "Token " + env.COURTLISTENER_TOKEN;

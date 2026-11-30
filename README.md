@@ -1,11 +1,11 @@
-# Veri-Cite
+# Law-Cite-Buster
 
 Plausibility and Fact-Checking for Legal Documents
-Veri-Cite is designed to address a fundamental issue in legal drafting: a document can look accurate on the surface while containing information that is factually or legally incorrect.
+Law-Cite-Buster is designed to address a fundamental issue in legal drafting: a document can look accurate on the surface while containing information that is factually or legally incorrect.
 
 A legal citation may be formatted correctly, name a real court and read perfectly well, and still be wrong: the reporter series may not have been publishing in the year given, the pincite may fall outside the opinion, the quoted words may not appear in it, the short form may have no antecedent, or the case may not exist at all.
 
-Veri-Cite focuses on identifying these inconsistencies through a series of objective, deterministic checks. Rather than relying solely on how convincing a citation or document appears, it examines whether the underlying information can be independently verified.
+Law-Cite-Buster focuses on identifying these inconsistencies through a series of objective, deterministic checks. Rather than relying solely on how convincing a citation or document appears, it examines whether the underlying information can be independently verified.
 
 These checks include confirming that the reporter exists, the publication year is consistent with the reporter series, the authority is available in a recognized law library, the case name matches the cited reference, quoted language actually appears in the opinion, and internal cross-references within the document lead to the correct locations.
 
@@ -13,7 +13,7 @@ The goal is straightforward: make legal documents more reliable by verifying tha
 
 ## What it does not do
 
-Veri-Cite cannot tell you whether an authority *supports* the proposition it
+Law-Cite-Buster cannot tell you whether an authority *supports* the proposition it
 is cited for, whether an argument is sound, or whether the law was applied
 correctly. Those are not mechanical properties and this is not a tool that
 can check them. It also does not replace a citator.
@@ -28,7 +28,7 @@ catches are the ones that are embarrassing in public.
 The offline checks need one piece of real-world data: which reporters exist
 and when each series was publishing. That table is vendored from Free Law
 Project's [reporters-db](https://github.com/freelawproject/reporters-db) into
-`vericite/data/reporters.json`, 1,338 series with year spans, rather than
+`lawcitebuster/data/reporters.json`, 1,338 series with year spans, rather than
 taken as a dependency, so the format checks work with no package access and
 inside a browser.
 
@@ -36,7 +36,7 @@ Refresh it with:
 
 ```bash
 git clone --depth 1 https://github.com/freelawproject/reporters-db
-python tools/import_reporters.py reporters-db vericite/data/reporters.json
+python tools/import_reporters.py reporters-db lawcitebuster/data/reporters.json
 ```
 
 Two layers sit on top of the vendored data, both deliberate:
@@ -133,22 +133,22 @@ The built-in reporter table is used either way; see below.
 
 ```bash
 # internal consistency only; needs nothing
-vericite contract.docx --group internal
+lawcitebuster contract.docx --group internal
 
 # verify citations against a local law library
-vericite brief.docx --corpus ./library
+lawcitebuster brief.docx --corpus ./library
 
 # verify against CourtListener, caching lookups
-vericite brief.docx --courtlistener --cache .vericite-cache.json
+lawcitebuster brief.docx --courtlistener --cache .lawcitebuster-cache.json
 
 # machine-readable, for CI or a document pipeline
-vericite brief.docx --corpus ./library --format json
+lawcitebuster brief.docx --corpus ./library --format json
 ```
 
 ```python
-import vericite
+import lawcitebuster
 
-report = vericite.bust_file("brief.docx", corpus="./library")
+report = lawcitebuster.bust_file("brief.docx", corpus="./library")
 print(report.verdict())                    # CLEAN / QUESTIONABLE / UNVERIFIED / BUSTED
 for f in report.failures:
     print(f.location.line, f.check, f.message)
@@ -182,7 +182,7 @@ This is the one design decision worth explaining, because getting it wrong
 would make the tool actively dangerous.
 
 PoseBusters checks pass or fail: a bond length is always measurable. A
-citation is only checkable if a law library can be reached. So Veri-Cite has a
+citation is only checkable if a law library can be reached. So Law-Cite-Buster has a
 fourth outcome, and **`?` never counts as a pass**:
 
 | | meaning |
@@ -202,7 +202,7 @@ Consequences that follow from this and that the test suite enforces:
 - A quotation that cannot be found in an *excerpt* reports `?`, not `X`.
   Absence from a fragment is not absence from the opinion.
 - Subsequent treatment reports `?` unless the backend actually tracks
-  overruling. CourtListener does not, so Veri-Cite says so rather than
+  overruling. CourtListener does not, so Law-Cite-Buster says so rather than
   implying a case is still good law. Run a citator.
 
 `--strict` turns unverified into a nonzero exit, which is the right setting
@@ -239,7 +239,7 @@ Format and internal checks need nothing. The rest need a library.
 | temporal | `authority_version` | which date's text was actually checked |
 | temporal | `authority_predates_document` | citing the future |
 
-`vericite --list-checks` prints the current set.
+`lawcitebuster --list-checks` prints the current set.
 
 The highest-value checks are `case_name_matches` and `quote_supported`,
 because they catch the failures that *survive* a naive verification pass. A
@@ -280,7 +280,7 @@ the subsection is right, and the quotation is word-perfect, against the text
 deleted by the 2015 amendment, which replaced it with a proportionality
 standard. A checker that verified the citation and then the quotation against
 the current text would report "words not found", which is true and
-useless. Veri-Cite says which version it matched and when that version died:
+useless. Law-Cite-Buster says which version it matched and when that version died:
 
 ```
 X FAIL [quote_is_current_text] critical line 52
@@ -308,7 +308,7 @@ backend has no version data" (`?`) rather than "this provision has never been
 amended" (`+`).
 
 With `--ecfr`, the history is fetched rather than declared: the eCFR serves
-dated snapshots, so Veri-Cite pulls the text in force on the document's date
+dated snapshots, so Law-Cite-Buster pulls the text in force on the document's date
 alongside the current text and compares them. No `--as-of` needed, because the
 document's own date is used when it has one.
 
@@ -334,7 +334,7 @@ offline.
 ```
 
 Add `_library.json` with `{"comprehensive": true}` **only** if the corpus
-really is complete for its jurisdiction. That flag is what licenses Veri-Cite
+really is complete for its jurisdiction. That flag is what licenses Law-Cite-Buster
 to report a citation as nonexistent rather than merely unverified. Leave it
 off and misses degrade to `?`, which is the safe default.
 
@@ -357,15 +357,15 @@ citation.
 Writing another backend means implementing `lookup_case`, `lookup_statute`
 and a `comprehensive` property, returning `LookupResult.hit`,
 `LookupResult.missing` or `LookupResult.unavailable`. See
-`vericite/providers/corpus.py`.
+`lawcitebuster/providers/corpus.py`.
 
 ## Try it
 
 Two example documents ship with planted errors, and a small demo library:
 
 ```bash
-vericite examples/demo_brief.md --corpus examples/library
-vericite examples/demo_contract.md --all
+lawcitebuster examples/demo_brief.md --corpus examples/library
+lawcitebuster examples/demo_contract.md --all
 ```
 
 The brief contains a reporter series that had stopped publishing, a district

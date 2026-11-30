@@ -1,4 +1,4 @@
-"""Veri-Cite -- plausibility and fact checks for legal documents.
+"""Law-Cite-Buster -- plausibility and fact checks for legal documents.
 
 A deliberate analogue of PoseBusters, which checks whether a predicted
 molecular pose is physically possible before anyone trusts its RMSD score.
@@ -18,9 +18,9 @@ What this package does and does not claim:
 
 Basic use::
 
-    import vericite
+    import lawcitebuster
 
-    report = vericite.bust_file("brief.docx", corpus="./library")
+    report = lawcitebuster.bust_file("brief.docx", corpus="./library")
     print(report.verdict())
     for finding in report.failures:
         print(finding.check, finding.subject, finding.message)
@@ -34,7 +34,7 @@ from .core import (
     Check,
     CheckContext,
     Finding,
-    VeriCite,
+    LawCiteBuster,
     Location,
     Outcome,
     Report,
@@ -49,7 +49,7 @@ __all__ = [
     "CheckContext",
     "Document",
     "Finding",
-    "VeriCite",
+    "LawCiteBuster",
     "Location",
     "Outcome",
     "Report",
@@ -73,7 +73,7 @@ def _make_buster(
     groups: Iterable[str] | None,
     all_checks: bool,
     config: dict[str, Any] | None,
-) -> VeriCite:
+) -> LawCiteBuster:
     from .checks import select
     from .providers import build_library
 
@@ -87,7 +87,7 @@ def _make_buster(
     checks = select(
         include=include, exclude=exclude, groups=groups, all_checks=all_checks
     )
-    return VeriCite(checks, library=library, config=dict(config or {}))
+    return LawCiteBuster(checks, library=library, config=dict(config or {}))
 
 
 def bust(

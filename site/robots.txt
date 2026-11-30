@@ -1,5 +1,5 @@
-# Veri-Cite — https://chrissiamor.github.io/vericite/
+# Law-Cite-Buster — https://chrissiamor.github.io/law-cite-buster/
 User-agent: *
 Allow: /
 
-Sitemap: https://chrissiamor.github.io/vericite/sitemap.xml
+Sitemap: https://chrissiamor.github.io/law-cite-buster/sitemap.xml
