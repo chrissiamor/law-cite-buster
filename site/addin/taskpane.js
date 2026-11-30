@@ -33,17 +33,56 @@
   var LABEL = { fail: "FAIL", warn: "WARN", skip: "UNVERIFIED", pass: "PASS" };
   var GLYPH = { fail: "✕", warn: "!", skip: "?", pass: "✓" };
 
-  /* ---------------- Office bootstrap ---------------- */
+  /* ---------------- Office bootstrap ----------------
+   *
+   * Office.js is fetched from Microsoft's CDN by taskpane.html. When that
+   * request fails, and a network that blocks appsforoffice.microsoft.com is
+   * the ordinary reason, `Office` is simply not defined here and the first
+   * call throws before a single listener is attached. The pane still paints
+   * in full, so what the reader gets is a healthy-looking panel whose button
+   * does nothing: the dead-control-that-looks-alive this file goes out of its
+   * way to avoid everywhere else.
+   *
+   * Office.js can also load and then never complete the handshake with the
+   * host. That ends in the same place, so it gets the same treatment on a
+   * timer. */
 
-  Office.onReady(function (info) {
-    if (info.host !== Office.HostType.Word) {
-      status("This add-in works in Word.", true);
-      return;
-    }
-    el("run").addEventListener("click", run);
-    el("recheck").addEventListener("click", run);
-    el("copy").addEventListener("click", copyReport);
-  });
+  if (typeof Office === "undefined") {
+    bootFailed(
+      "Office.js did not load, so this pane cannot reach Word. It is served " +
+      "from appsforoffice.microsoft.com, and a network that blocks that host " +
+      "will stop the add-in here. Check the connection, then close the pane " +
+      "and open it again."
+    );
+  } else {
+    var readyTimer = setTimeout(function () {
+      bootFailed(
+        "Word did not finish handing over to this pane. Close it and open it " +
+        "again from the Home tab."
+      );
+    }, 15000);
+
+    Office.onReady(function (info) {
+      clearTimeout(readyTimer);
+      if (info.host !== Office.HostType.Word) {
+        status("This add-in works in Word.", true);
+        return;
+      }
+      el("run").addEventListener("click", run);
+      el("recheck").addEventListener("click", run);
+      el("copy").addEventListener("click", copyReport);
+    });
+  }
+
+  /* A pane that cannot reach Word can do nothing useful. Say why, and take
+   * the controls out of service rather than leaving them inviting. */
+  function bootFailed(message) {
+    status(message, true);
+    ["run", "recheck", "copy"].forEach(function (id) {
+      var button = el(id);
+      if (button) { button.disabled = true; }
+    });
+  }
 
   function status(message, isError) {
     var box = el("status");
