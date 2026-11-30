@@ -231,7 +231,7 @@ tbody tr[data-v=skip] .rl{color:var(--quiet)} tbody tr[data-v=pass] .rl{color:va
 .acts{display:flex; gap:10px; flex-wrap:wrap; margin-top:30px}
 
 /* ---- tabs ---- */
-.info{margin:84px auto 0; padding-bottom:92px; border-top:1px solid var(--rule)}
+.info{margin:92px auto 0; padding-bottom:92px; border-top:1px solid var(--rule)}
 .tablist{display:flex; gap:0; flex-wrap:wrap; margin:0; border-bottom:1px solid var(--rule)}
 .tab{
   font:450 15px/1 var(--sans); background:none; border:0; cursor:pointer;
@@ -245,6 +245,10 @@ tbody tr[data-v=skip] .rl{color:var(--quiet)} tbody tr[data-v=pass] .rl{color:va
 .tabpanel{padding:34px 0 0}
 .tabpanel[hidden]{display:none}
 .cols{display:grid; grid-template-columns:1fr 1fr; gap:40px}
+.full{max-width:var(--measure)}
+.full + .full{margin-top:44px}
+.ckl.libs li{grid-template-columns:238px 1fr}
+.ckl.libs a{color:var(--seal)}
 .tabpanel h3{font:500 17px/1.25 var(--serif); margin-bottom:10px}
 .tabpanel p{max-width:var(--measure); font-size:15.5px}
 .ckl{list-style:none; margin:0; padding:0}
@@ -279,11 +283,13 @@ pre.sample{font:400 12px/1.7 var(--mono); background:var(--mist); padding:13px 1
 .tag{font:400 11.5px/1 var(--mono); padding:3px 7px; white-space:nowrap; background:var(--mist); color:var(--quiet)}
 .tag.here{background:var(--moss-wash); color:var(--moss)}
 
-footer{margin-top:0; border-top:1px solid var(--rule); padding:22px 0 56px; font-size:13.5px; color:var(--quiet)}
+footer.wrap{margin-top:0; border-top:1px solid var(--rule); padding:92px 28px; font-size:13.5px; color:var(--quiet)}
 footer p{max-width:70ch; margin-bottom:8px}
+footer .credit{margin-top:26px; color:var(--quiet)}
 
 @media (max-width:860px){
   .cols{grid-template-columns:1fr; gap:40px}
+  .ckl.libs li{grid-template-columns:1fr; gap:4px}
   .hero{padding-top:52px}
   .findings li{grid-template-columns:1fr; gap:8px}
   .tallies{gap:18px} .tallies div{text-align:left}
@@ -313,7 +319,7 @@ footer p{max-width:70ch; margin-bottom:8px}
     Nothing is stored. Your file is processed in your own browser and never
     sent to a server.
   </p>
-  <p class="hero-meta">Free and open source &#183; Word add-in &#183; No account</p>
+  <p class="hero-meta">Open source &#183; No account needed &#183; Word add-in available</p>
 
 
   <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="drop-sub">
@@ -441,27 +447,44 @@ footer p{max-width:70ch; margin-bottom:8px}
         </span>
       </div>
     </div>
+    <div class="full">
+      <h3>Four outcomes, not two</h3>
+      <ul class="ckl outcomes">
+        <li><span class="y">pass</span><span>checked, and fine</span></li>
+        <li><span class="n" style="color:var(--claret)">fail</span><span>checked, and wrong</span></li>
+        <li><span class="n" style="color:var(--amber)">warn</span><span>checked, and questionable</span></li>
+        <li><span class="n">?</span><span><b>not checked</b>: never counts as a pass</span></li>
+      </ul>
+    </div>
+
+    <div class="full">
+      <h3>The law libraries behind it</h3>
+      <p>
+        Veri&#8209;Cite is built on open legal data. Everything below is free
+        and auditable, which is why a finding can always be traced back to a
+        source you can read yourself.
+      </p>
+      <ul class="ckl libs">
+        <li><span><b><a href="https://github.com/freelawproject/reporters-db">reporters-db</a></b> &#183; Free Law Project</span><span>1,338 reporter series with their year spans. Vendored, so it works offline.</span></li>
+        <li><span><b><a href="https://github.com/freelawproject/courts-db">courts-db</a></b> &#183; Free Law Project</span><span>About 1,960 court abbreviations and each court's type.</span></li>
+        <li><span><b><a href="https://github.com/raindrum/citeurl">CiteURL</a></b></span><span>Turns a citation into a free public URL, so every finding links out.</span></li>
+        <li><span><b><a href="https://github.com/freelawproject/eyecite">eyecite</a></b> &#183; Free Law Project</span><span>Citation extraction, used to fill gaps the built-in parser leaves.</span></li>
+        <li><span><b><a href="https://www.courtlistener.com/">CourtListener</a></b> &#183; Free Law Project</span><span>Published US case law. Used by the command line tool to confirm a case exists.</span></li>
+        <li><span><b><a href="https://www.ecfr.gov/">eCFR</a></b> &#183; US Government</span><span>Dated full text of the Code of Federal Regulations, for checking whether a provision has changed.</span></li>
+      </ul>
+      <p class="muted">
+        Reporter and court data is bundled with the page, so those checks run
+        with no network access. CourtListener and the eCFR are live services
+        and are used by the command line tool, not by this page.
+      </p>
+    </div>
+
     <div id="catalogue" hidden></div>
   </div>
 
   <div class="tabpanel" role="tabpanel" id="p-word" aria-labelledby="tab-word" hidden>
-    <div class="cols">
-      <div>
-        <h3>Why the pane, not this page</h3>
-        <p>
-          Exporting a PDF mid&#8209;draft is a step nobody takes. The Word
-          add&#8209;in puts the same checker in a pane beside the document, and
-          does two things this page cannot: it reads the draft in place, and
-          every finding has a <em>Show in document</em> button that selects the
-          offending text.
-        </p>
-        <p>
-          The draft still never leaves your machine. The checker runs inside
-          the pane itself.
-        </p>
-      </div>
-      <div>
-        <h3>Install it</h3>
+    <div class="full">
+      <h3>Install it</h3>
         <p style="margin-bottom:14px">
           Word on the web is the quickest route and needs no setup on your
           machine.
@@ -481,90 +504,45 @@ footer p{max-width:70ch; margin-bottom:8px}
           tick <em>Show in Menu</em>, and restart.
         </p>
         <p style="margin-top:16px;font-size:14.5px;color:var(--quiet)">
-          Nothing is published to the Office store yet, so this is a sideload
-          , so you point Word at the manifest rather than searching for it.
+          Nothing is published to the Office store yet, so this is a sideload:
+          you point Word at the manifest rather than searching for it.
         </p>
       </div>
     </div>
   </div>
 
   <div class="tabpanel" role="tabpanel" id="p-privacy" aria-labelledby="tab-privacy" hidden>
-    <div class="cols">
-      <div>
-        <h3>What happens to your file</h3>
-        <p>
-          Nothing is stored. The checker is a Python package compiled to
-          WebAssembly and run in this tab, so your file is read by the
-          browser, parsed in page memory, and discarded when you close it. There is no account, no
-          database and no server&#8209;side log, because no server receives the
-          file.
-        </p>
-        <p>
-          That matters for a privileged draft in a way a privacy policy cannot.
-          A promise to delete something is still a promise; this is an
-          architecture.
-        </p>
-      </div>
-      <div>
-        <h3>You can check that yourself</h3>
-        <p>
-          Open your browser&rsquo;s developer tools, go to the Network tab, and
-          run a document through. You will see requests for this page, its
-          fonts and the WebAssembly runtime, and no request carrying
-          your document.
-        </p>
-        <p style="font-size:14.5px;color:var(--quiet)">
-          The page also sets a Content Security Policy that allows connections
-          only to itself and the runtime CDN. A modified page could not send
-          your file anywhere else without that policy visibly changing, and the
-          typefaces are served from this site rather than a font CDN, so
-          nothing about your visit reaches a third party.
-        </p>
-        <p>
-          The one consequence: this page cannot ask a law library whether a
-          case exists. That is why those checks report unverified.
-        </p>
-      </div>
+    <div class="full">
+      <h3>What happens to your file</h3>
+      <p>
+        Nothing is stored. The checker is a Python package compiled to
+        WebAssembly and run in this tab, so your file is read by the browser,
+        parsed in page memory, and discarded when you close it. There is no
+        account, no database and no server&#8209;side log, because no server
+        receives the file.
+      </p>
+      <p>
+        The page also sets a Content Security Policy that allows connections
+        only to itself and the runtime CDN. A modified page could not send
+        your file anywhere else without that policy visibly changing, and the
+        typefaces are served from this site rather than a font CDN, so nothing
+        about your visit reaches a third party.
+      </p>
     </div>
   </div>
 
   <div class="tabpanel" role="tabpanel" id="p-limits" aria-labelledby="tab-limits" hidden>
-    <div class="cols">
-      <div>
-        <h3>What it cannot do</h3>
-        <p>
-          Veri&#8209;Cite does not tell you whether an authority
-          <em>supports</em> the proposition it is cited for. That is not a
-          mechanical property and no tool can check it.
-        </p>
-        <p>
-          It is not a citator. It does not establish that a case remains good
-          law. Run anything you rely on through Shepard&rsquo;s, KeyCite or
-          Bcite, and read the cases.
-        </p>
-      </div>
-      <div>
-        <h3>Four outcomes, not two</h3>
-        <ul class="ckl outcomes">
-          <li><span class="y">pass</span><span>checked, and fine</span></li>
-          <li><span class="n" style="color:var(--claret)">fail</span><span>checked, and wrong</span></li>
-          <li><span class="n" style="color:var(--amber)">warn</span><span>checked, and questionable</span></li>
-          <li><span class="n">?</span><span><b>not checked</b>: never counts as a pass</span></li>
-        </ul>
-        <p style="margin-top:18px;font-size:14.5px;color:var(--quiet)">
-          A scanned PDF has no text to read, and sending it away to be read
-          would defeat the point, so it is refused rather than reported
-          clean. Files are capped at 25 MB, since everything runs in this tab.
-        </p>
-        <p>
-          It reads United States citation conventions: reporters, circuits,
-          the C.F.R. and the U.S. Code. A brief built on UK or EU citations
-          will parse poorly, and a low count of found citations is the signal
-          to check that rather than to trust the result.
-        </p>
-      </div>
+    <div class="full">
+      <h3>Scope</h3>
+      <p>
+        Veri&#8209;Cite reads United States citation conventions: reporters,
+        circuits, the C.F.R. and the U.S. Code. A brief built on UK or EU
+        citations will parse poorly, and a low count of found citations is the
+        signal to check that rather than to trust the result.
+      </p>
     </div>
   </div>
+
 </section>
 </main>
 
@@ -575,6 +553,7 @@ footer p{max-width:70ch; margin-bottom:8px}
     errors. It is not a citator and does not establish whether an authority
     remains good law. Verify anything you rely on against the reporter itself.
   </p>
+  <p class="credit">&#169; 2026 | Created by Chrissi Powell</p>
 </footer>
 
 <script src="config.js"></script>
