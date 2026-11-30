@@ -1,8 +1,9 @@
 /* Optional citation-lookup proxy, a Cloudflare Worker.
  *
- * NOT WIRED INTO THE SITE. The page works without it, and deploying it is a
- * deliberate decision with a privacy cost, so it ships separate and off.
- * See proxy/README.md for what enabling it would require.
+ * OFF UNTIL DEPLOYED. The front end calls this endpoint only when
+ * citationProxy is set in site/config.js, which ships as null, so the page
+ * works without it. Deploying it is a deliberate decision with a privacy
+ * cost. See proxy/README.md.
  *
  * What it is for: the browser-only build cannot ask a law library whether a
  * case exists, because reaching one means leaving the machine. This worker is

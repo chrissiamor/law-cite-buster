@@ -6,14 +6,14 @@ The repo is complete: 12 commits, clean tree, tests green.
 
 My GitHub credential in this session is scoped to repositories already
 configured for it, so I can push to a repo that exists but cannot create one.
-Make an **empty** repo, no README, no .gitignore, no licence, or the first
+Make an **empty** repo, no README, no .gitignore, no license, or the first
 push will conflict:
 
 ```
 https://github.com/new
   Name:        lawcitebuster
   Visibility:  your call, see the note below
-  Initialize:  nothing. No README, no .gitignore, no licence.
+  Initialize:  nothing. No README, no .gitignore, no license.
 ```
 
 Then tell me "it's created" and I'll attach and push the whole history.

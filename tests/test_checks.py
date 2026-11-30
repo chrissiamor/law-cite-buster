@@ -322,7 +322,7 @@ def test_used_definition_passes():
     assert_has(r, "defined_terms_used", Outcome.PASS)
 
 
-# --- framework behaviour -------------------------------------------------
+# --- framework behavior -------------------------------------------------
 
 
 def test_a_failing_backend_skips_rather_than_killing_the_run():

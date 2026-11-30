@@ -41,7 +41,7 @@ def check_cross_refs_resolve(doc: Document, ctx: CheckContext) -> Iterator[Findi
                 subject=f"{kind} references",
                 message=(
                     f"{len(refs)} {kind} reference(s) found, but the document "
-                    f"has no labelled {kind} headings to resolve them against."
+                    f"has no labeled {kind} headings to resolve them against."
                 ),
                 severity=Severity.MINOR,
             )
@@ -54,7 +54,7 @@ def check_cross_refs_resolve(doc: Document, ctx: CheckContext) -> Iterator[Findi
                     check="cross_refs_resolve",
                     outcome=Outcome.PASS,
                     subject=f"{ref.raw}",
-                    message=f"Resolves to a labelled {kind}.",
+                    message=f"Resolves to a labeled {kind}.",
                     location=Location(line=ref.line),
                 )
                 continue

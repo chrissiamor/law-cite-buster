@@ -1,9 +1,10 @@
 # Optional citation-lookup proxy
 
-**Not deployed, not wired into the site.** The page works fully without it.
-This exists so that if you later decide the "does this case exist" check is
-worth a small privacy cost, the narrowest possible way to do it is already
-written.
+**Wired into the site, but off until you deploy it.** The front end calls
+this endpoint when `citationProxy` is set in `site/config.js`; with it null,
+which is the default, the option stays visible and disabled and the page
+runs entirely offline. Turning it on is two edits and a deploy, and it is a
+deliberate privacy decision: see below for exactly what travels.
 
 ## What it does
 
