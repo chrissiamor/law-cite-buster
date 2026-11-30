@@ -97,5 +97,5 @@ def apply_to(authority: Any) -> bool:
     raw = getattr(authority, "raw", None)
     if isinstance(raw, dict):
         raw["tracks_treatment"] = True
-        raw["treatment_source"] = "vericite curated list (partial; not a citator)"
+        raw["treatment_source"] = "lawcitebuster curated list (partial; not a citator)"
     return True

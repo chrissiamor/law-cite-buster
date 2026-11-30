@@ -18,7 +18,7 @@ import json
 from typing import Any
 
 from .checks import ALL_CHECKS, select
-from .core import VeriCite, Outcome, Severity
+from .core import LawCiteBuster, Outcome, Severity
 from .parse import parse_document
 
 #: Checks that need a law library.  In a browser-only deployment none of these
@@ -156,7 +156,7 @@ def _library_from_json(corpus_json: str | None):
     import os
     import tempfile
 
-    tmpdir = tempfile.mkdtemp(prefix="vericite-corpus-")
+    tmpdir = tempfile.mkdtemp(prefix="lawcitebuster-corpus-")
     with open(os.path.join(tmpdir, "corpus.json"), "w", encoding="utf-8") as fh:
         json.dump(records, fh)
     provider = CorpusProvider(tmpdir)
@@ -253,7 +253,7 @@ def analyze(
     config: dict[str, Any] = {"as_of": as_of or None, "_lookups": {}}
 
     doc = parse_document(text, name=name)
-    report = VeriCite(checks, library=library, config=config).bust(doc, name=name)
+    report = LawCiteBuster(checks, library=library, config=config).bust(doc, name=name)
 
     if library is not None:
         report.stats["library"] = ",".join(library.names)
@@ -340,7 +340,7 @@ def analyze_docx_bytes(data: bytes, name: str = "document.docx", **kwargs: Any) 
     if not isinstance(data, (bytes, bytearray)):
         raise TypeError("data must be bytes")
 
-    tmp = os.path.join(tempfile.mkdtemp(prefix="vericite-doc-"), "upload.docx")
+    tmp = os.path.join(tempfile.mkdtemp(prefix="lawcitebuster-doc-"), "upload.docx")
     try:
         with open(tmp, "wb") as fh:
             fh.write(bytes(data))

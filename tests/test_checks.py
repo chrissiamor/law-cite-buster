@@ -6,16 +6,16 @@ import os
 
 import pytest
 
-import vericite
-from vericite.core import Outcome
-from vericite.parse import parse_document
+import lawcitebuster
+from lawcitebuster.core import Outcome
+from lawcitebuster.parse import parse_document
 
 LIBRARY = os.path.join(os.path.dirname(__file__), "..", "examples", "library")
 
 
 def run(text: str, **kwargs):
     kwargs.setdefault("all_checks", True)
-    return vericite.bust(text, **kwargs)
+    return lawcitebuster.bust(text, **kwargs)
 
 
 def outcomes(report, check: str) -> list[Outcome]:
@@ -336,11 +336,11 @@ def test_a_failing_backend_skips_rather_than_killing_the_run():
         def lookup_statute(self, *a):
             raise RuntimeError("backend down")
 
-    from vericite.checks import select
-    from vericite.core import VeriCite
-    from vericite.providers import Library
+    from lawcitebuster.checks import select
+    from lawcitebuster.core import LawCiteBuster
+    from lawcitebuster.providers import Library
 
-    buster = VeriCite(select(all_checks=True), library=Library([Exploding()]))
+    buster = LawCiteBuster(select(all_checks=True), library=Library([Exploding()]))
     report = buster.bust(parse_document("Roe v. Wade, 410 U.S. 113 (1973)."))
     assert outcomes(report, "authority_exists") == [Outcome.SKIP]
     assert "reporter_known" in report.checks_run
@@ -360,7 +360,7 @@ def test_clean_document_is_clean():
 
 
 def test_unknown_check_name_is_an_error():
-    from vericite.checks import select
+    from lawcitebuster.checks import select
 
     with pytest.raises(ValueError, match="unknown check"):
         select(include=["no_such_check"])
@@ -465,7 +465,7 @@ def test_amendment_status_is_unverified_when_the_backend_lacks_history():
 def test_a_quote_attaches_to_the_citation_in_its_own_clause():
     """Regression: "under X, which requires '...'" attaches to X, not to the
     next citation several lines later."""
-    from vericite.parse import parse_document
+    from lawcitebuster.parse import parse_document
 
     doc = parse_document(
         "Plaintiff sues under 15 U.S.C. § 8888, which requires notice "

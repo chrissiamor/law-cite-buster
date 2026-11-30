@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Veri-Cite Word add-in manifest.
+  Law-Cite-Buster Word add-in manifest.
 
   Replace EVERY occurrence of chrissiamor with your GitHub username, then
   sideload this file. See site/addin/README.md.
@@ -21,13 +21,13 @@
 
   <Id>35161581-e541-42c2-887e-45bc8d358336</Id>
   <Version>0.7.0.0</Version>
-  <ProviderName>Veri-Cite</ProviderName>
+  <ProviderName>Law-Cite-Buster</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
-  <DisplayName DefaultValue="Veri-Cite" />
+  <DisplayName DefaultValue="Law-Cite-Buster" />
   <Description DefaultValue="Checks the citations in this document: reporters, years, pincites, quotations and cross-references. Nothing is stored and nothing is sent to a server; the checks run on your machine." />
-  <IconUrl DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-32.png" />
-  <HighResolutionIconUrl DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-80.png" />
-  <SupportUrl DefaultValue="https://github.com/chrissiamor/vericite" />
+  <IconUrl DefaultValue="https://chrissiamor.github.io/law-cite-buster/addin/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://chrissiamor.github.io/law-cite-buster/addin/icon-80.png" />
+  <SupportUrl DefaultValue="https://github.com/chrissiamor/law-cite-buster" />
 
   <!-- No AppDomains are declared on purpose. The add-in talks to nothing but
        its own origin and the CDN that serves the WebAssembly runtime; there
@@ -44,7 +44,7 @@
   </Requirements>
 
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://chrissiamor.github.io/vericite/addin/taskpane.html" />
+    <SourceLocation DefaultValue="https://chrissiamor.github.io/law-cite-buster/addin/taskpane.html" />
   </DefaultSettings>
 
   <!-- ReadWriteDocument rather than ReadDocument: the add-in reads the text
@@ -63,14 +63,14 @@
           </GetStarted>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
             <OfficeTab id="TabHome">
-              <Group id="Veri-Cite.Group">
+              <Group id="Law-Cite-Buster.Group">
                 <Label resid="Group.Label" />
                 <Icon>
                   <bt:Image size="16" resid="Icon.16" />
                   <bt:Image size="32" resid="Icon.32" />
                   <bt:Image size="80" resid="Icon.80" />
                 </Icon>
-                <Control xsi:type="Button" id="Veri-Cite.Open">
+                <Control xsi:type="Button" id="Law-Cite-Buster.Open">
                   <Label resid="Button.Label" />
                   <Supertip>
                     <Title resid="Button.Label" />
@@ -82,7 +82,7 @@
                     <bt:Image size="80" resid="Icon.80" />
                   </Icon>
                   <Action xsi:type="ShowTaskpane">
-                    <TaskpaneId>Veri-Cite.Taskpane</TaskpaneId>
+                    <TaskpaneId>Law-Cite-Buster.Taskpane</TaskpaneId>
                     <SourceLocation resid="Taskpane.Url" />
                   </Action>
                 </Control>
@@ -95,22 +95,22 @@
 
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-16.png" />
-        <bt:Image id="Icon.32" DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-32.png" />
-        <bt:Image id="Icon.80" DefaultValue="https://chrissiamor.github.io/vericite/addin/icon-80.png" />
+        <bt:Image id="Icon.16" DefaultValue="https://chrissiamor.github.io/law-cite-buster/addin/icon-16.png" />
+        <bt:Image id="Icon.32" DefaultValue="https://chrissiamor.github.io/law-cite-buster/addin/icon-32.png" />
+        <bt:Image id="Icon.80" DefaultValue="https://chrissiamor.github.io/law-cite-buster/addin/icon-80.png" />
       </bt:Images>
       <bt:Urls>
-        <bt:Url id="Taskpane.Url" DefaultValue="https://chrissiamor.github.io/vericite/addin/taskpane.html" />
-        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://github.com/chrissiamor/vericite" />
+        <bt:Url id="Taskpane.Url" DefaultValue="https://chrissiamor.github.io/law-cite-buster/addin/taskpane.html" />
+        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://github.com/chrissiamor/law-cite-buster" />
       </bt:Urls>
       <bt:ShortStrings>
-        <bt:String id="Group.Label" DefaultValue="Veri-Cite" />
+        <bt:String id="Group.Label" DefaultValue="Law-Cite-Buster" />
         <bt:String id="Button.Label" DefaultValue="Check citations" />
-        <bt:String id="GetStarted.Title" DefaultValue="Veri-Cite is ready" />
+        <bt:String id="GetStarted.Title" DefaultValue="Law-Cite-Buster is ready" />
       </bt:ShortStrings>
       <bt:LongStrings>
         <bt:String id="Button.Tooltip" DefaultValue="Check every citation in this document. Nothing is uploaded." />
-        <bt:String id="GetStarted.Description" DefaultValue="Open the Veri-Cite pane from the Home tab to check this document's citations. Nothing is stored and nothing is sent to a server." />
+        <bt:String id="GetStarted.Description" DefaultValue="Open the Law-Cite-Buster pane from the Home tab to check this document's citations. Nothing is stored and nothing is sent to a server." />
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

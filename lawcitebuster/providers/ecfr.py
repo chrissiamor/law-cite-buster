@@ -23,7 +23,7 @@ from typing import Any
 from . import Authority, LookupResult, Version
 
 API_ROOT = "https://www.ecfr.gov/api/versioner/v1"
-USER_AGENT = "vericite/0.1 (+regulation verification)"
+USER_AGENT = "lawcitebuster/0.1 (+regulation verification)"
 
 
 class EcfrProvider:

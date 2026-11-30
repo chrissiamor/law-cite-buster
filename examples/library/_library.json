@@ -1,6 +1,6 @@
 {
-  "name": "Veri-Cite demo library",
+  "name": "Law-Cite-Buster demo library",
   "comprehensive": true,
-  "note": "comprehensive is set to true ONLY because this is a closed demo universe: the example brief cites nothing outside it, so a miss really does mean the citation is invented. Do NOT set this flag on a real partial corpus -- it is what licenses Veri-Cite to report a citation as nonexistent rather than merely unverified.",
+  "note": "comprehensive is set to true ONLY because this is a closed demo universe: the example brief cites nothing outside it, so a miss really does mean the citation is invented. Do NOT set this flag on a real partial corpus -- it is what licenses Law-Cite-Buster to report a citation as nonexistent rather than merely unverified.",
   "coverage": "a handful of US Supreme Court decisions and two statutes, for demonstration only"
 }

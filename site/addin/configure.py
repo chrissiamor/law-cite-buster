@@ -41,7 +41,7 @@ def main(argv: list[str]) -> int:
     )
     MANIFEST.write_text(text, encoding="utf-8")
 
-    print(f"manifest.xml now points at https://{user}.github.io/vericite/addin/")
+    print(f"manifest.xml now points at https://{user}.github.io/lawcitebuster/addin/")
     print("Next: enable GitHub Pages, wait for the deploy, then sideload")
     print("site/addin/manifest.xml into Word. See site/addin/README.md.")
     return 0

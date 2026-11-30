@@ -1,7 +1,7 @@
-# Veri-Cite, the public site
+# Law-Cite-Buster, the public site
 
 A static page that checks a brief's citations with **nothing stored and nothing sent to a server**. The
-checker is the `vericite` Python package compiled to WebAssembly and run in
+checker is the `lawcitebuster` Python package compiled to WebAssembly and run in
 the visitor's own browser tab.
 
 ```
@@ -11,7 +11,7 @@ site/
   app.js              extraction + rendering; the only unverified layer
   config.js           deployment settings, the one file you edit
   vendor/
-    vericite-0.3.0-py3-none-any.whl
+    lawcitebuster-0.3.0-py3-none-any.whl
   proxy/              OPTIONAL citation-lookup worker, off by default
     worker.js
     README.md
@@ -107,12 +107,12 @@ Then two edits:
 
 ```js
 // site/config.js
-citationProxy: "https://vericite-citations.<you>.workers.dev",
+citationProxy: "https://lawcitebuster-citations.<you>.workers.dev",
 ```
 
 ```html
 <!-- site/index.html, in the CSP meta tag -->
-connect-src 'self' https://cdn.jsdelivr.net https://vericite-citations.<you>.workers.dev;
+connect-src 'self' https://cdn.jsdelivr.net https://lawcitebuster-citations.<you>.workers.dev;
 ```
 
 That is the whole job. The checkbox under **More checks** becomes available,
@@ -129,7 +129,7 @@ catches an invented quotation attached to a real, correctly-cited case.
 Still unverified, with one partial exception: **subsequent treatment**. No
 free source reports whether a case has been overruled. The package ships a
 curated list of 38 well-known Supreme Court overrulings
-(`vericite/data/treatment.json`), so `Chevron`, `Roe`, `Lemon`, `Abood`,
+(`lawcitebuster/data/treatment.json`), so `Chevron`, `Roe`, `Lemon`, `Abood`,
 `Quill`, `Plessy` and the like now fail loudly instead of passing unremarked.
 A case absent from that list stays unverified rather than passing, because the
 list is partial by construction and absence from it proves nothing. Nothing
@@ -214,7 +214,7 @@ string in the footer comes from the package itself, so it updates on its own.
 
 ## What could not be tested
 
-`vericite.web` is covered by 20 tests, and the whole Python/JS boundary is
+`lawcitebuster.web` is covered by 20 tests, and the whole Python/JS boundary is
 one function, deliberately, so that the untested surface is small. But the
 browser integration itself, Pyodide booting, `micropip` installing the
 wheel, pdf.js extracting text, was written against the documented APIs and

@@ -46,15 +46,15 @@ Some worked examples, each of which has a test:
   data gap as an error.
 - `negative_treatment` is `SKIP` unless the source genuinely tracks
   overruling. No free source does. The curated list in
-  `vericite/data/treatment.json` can turn a `SKIP` into a `FAIL`; it can
+  `lawcitebuster/data/treatment.json` can turn a `SKIP` into a `FAIL`; it can
   never turn one into a `PASS`.
 
 ## Adding a check
 
-1. Write it in the right module under `vericite/checks/`, returning
+1. Write it in the right module under `lawcitebuster/checks/`, returning
    `Finding` objects. Set `needs_library=True` if it needs a corpus.
 2. Add it to that module's `CHECKS` tuple.
-3. Give it a two-letter abbreviation in `vericite/web.py` (`ABBREV`). CI
+3. Give it a two-letter abbreviation in `lawcitebuster/web.py` (`ABBREV`). CI
    fails if two checks share one, because the matrix becomes unreadable.
 4. Test the failure case, the passing case, **and the unverifiable case**.
 
@@ -66,10 +66,10 @@ that is not a substitute for handling your own errors.
 
 ```bash
 git clone --depth 1 https://github.com/freelawproject/reporters-db
-python tools/import_reporters.py reporters-db vericite/data/reporters.json
+python tools/import_reporters.py reporters-db lawcitebuster/data/reporters.json
 ```
 
-Two override layers in `vericite/reporters.py` are deliberate and should
+Two override layers in `lawcitebuster/reporters.py` are deliberate and should
 survive a refresh, read the comments before removing either:
 
 - hand-verified year spans win for high-traffic reporters (upstream closes

@@ -1,4 +1,4 @@
-"""Core data model and runner for Veri-Cite.
+"""Core data model and runner for Law-Cite-Buster.
 
 The design deliberately mirrors PoseBusters: a document is run through a
 battery of independent, cheap, deterministic checks, each of which returns a
@@ -214,7 +214,7 @@ class Report:
         }
 
 
-class VeriCite:
+class LawCiteBuster:
     """Runs a battery of checks over a parsed document."""
 
     def __init__(

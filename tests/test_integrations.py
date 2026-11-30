@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import pytest
 
-import vericite
-from vericite import integrations
-from vericite.core import Outcome
+import lawcitebuster
+from lawcitebuster import integrations
+from lawcitebuster.core import Outcome
 
 courts_db = pytest.mark.skipif(
     not integrations.courts_db_available(), reason="courts-db not installed"
@@ -46,7 +46,7 @@ def test_status_reports_what_is_installed():
 
 def test_no_optional_library_is_ever_required():
     """A bare install must still produce a full report."""
-    report = vericite.bust("Roe v. Wade, 410 U.S. 113 (1973).", all_checks=True)
+    report = lawcitebuster.bust("Roe v. Wade, 410 U.S. 113 (1973).", all_checks=True)
     assert report.checks_run
     assert report.verdict() in ("CLEAN", "QUESTIONABLE", "UNVERIFIED", "BUSTED")
 
@@ -54,17 +54,17 @@ def test_no_optional_library_is_ever_required():
 def test_court_check_skips_when_courts_db_is_absent(monkeypatch):
     """Absent courts-db, the check must report unverified, never pass."""
     monkeypatch.setattr(
-        "vericite.checks.courts.courts_db_available", lambda: False
+        "lawcitebuster.checks.courts.courts_db_available", lambda: False
     )
-    report = vericite.bust(
+    report = lawcitebuster.bust(
         "Smith v. Jones, 601 F.3d 1122 (9th Cir. 2010).", all_checks=True
     )
     assert outcomes(report, "court_known") == [Outcome.SKIP]
 
 
 def test_missing_citeurl_leaves_urls_empty(monkeypatch):
-    monkeypatch.setattr("vericite.integrations.citeurl_available", lambda: False)
-    report = vericite.bust("Roe v. Wade, 410 U.S. 113 (1973).", all_checks=True)
+    monkeypatch.setattr("lawcitebuster.integrations.citeurl_available", lambda: False)
+    report = lawcitebuster.bust("Roe v. Wade, 410 U.S. 113 (1973).", all_checks=True)
     assert all(f.url is None for f in report.findings)
 
 
@@ -72,8 +72,8 @@ def test_a_broken_link_resolver_cannot_break_a_run(monkeypatch):
     def explode(_citation):
         raise RuntimeError("resolver down")
 
-    monkeypatch.setattr("vericite.integrations.url_for", explode)
-    report = vericite.bust("Roe v. Wade, 410 U.S. 113 (1973).", all_checks=True)
+    monkeypatch.setattr("lawcitebuster.integrations.url_for", explode)
+    report = lawcitebuster.bust("Roe v. Wade, 410 U.S. 113 (1973).", all_checks=True)
     assert report.checks_run  # the report still happened
 
 
@@ -123,7 +123,7 @@ def test_court_lookup_tolerates_spacing_and_dots():
 
 @courts_db
 def test_district_court_in_a_circuit_reporter_fails_on_real_data():
-    report = vericite.bust(
+    report = lawcitebuster.bust(
         "Doe v. Roe, 892 F. Supp. 3d 445 (2d Cir. 2021).", all_checks=True
     )
     bad = [
@@ -137,7 +137,7 @@ def test_district_court_in_a_circuit_reporter_fails_on_real_data():
 
 @courts_db
 def test_a_correct_court_passes():
-    report = vericite.bust(
+    report = lawcitebuster.bust(
         "Smith v. Jones, 601 F.3d 1122 (9th Cir. 2010).", all_checks=True
     )
     assert Outcome.PASS in outcomes(report, "court_known")
@@ -146,7 +146,7 @@ def test_a_correct_court_passes():
 @courts_db
 def test_an_unrecognized_court_warns_rather_than_failing():
     """courts-db has gaps, so a miss must not be called an error."""
-    report = vericite.bust(
+    report = lawcitebuster.bust(
         "Fake v. Case, 5 F.3d 10 (Zz. Cir. 2001).", all_checks=True
     )
     assert Outcome.WARN in outcomes(report, "court_known")
@@ -155,7 +155,7 @@ def test_an_unrecognized_court_warns_rather_than_failing():
 
 @courts_db
 def test_early_federal_reporter_still_allows_district_courts():
-    report = vericite.bust(
+    report = lawcitebuster.bust(
         "Doe v. Roe, 30 F.2d 100 (S.D.N.Y. 1929).", all_checks=True
     )
     assert Outcome.FAIL not in outcomes(report, "court_known")
@@ -184,7 +184,7 @@ def test_nonsense_citations_resolve_to_nothing():
 
 @citeurl
 def test_findings_carry_a_link_to_the_authority():
-    report = vericite.bust(
+    report = lawcitebuster.bust(
         "Smith v. Jones, 601 F.2d 1122 (9th Cir. 2019).", all_checks=True
     )
     linked = [f for f in report.findings if f.url]
@@ -194,7 +194,7 @@ def test_findings_carry_a_link_to_the_authority():
 
 @citeurl
 def test_urls_survive_serialization():
-    report = vericite.bust("Roe v. Wade, 410 U.S. 113 (1973).", all_checks=True)
+    report = lawcitebuster.bust("Roe v. Wade, 410 U.S. 113 (1973).", all_checks=True)
     payload = report.to_dict()
     assert any(f["url"] for f in payload["findings"])
 
@@ -216,7 +216,7 @@ def test_eyecite_can_add_citations_but_never_degrade_one():
     passed while that was happening. It now compares every field the checks
     actually read, which is what makes it a guard rather than a formality.
     """
-    from vericite.parse import parse_document
+    from lawcitebuster.parse import parse_document
 
     text = (
         "See Roe v. Wade, 410 U.S. 113, 153 (1973); "
@@ -243,10 +243,10 @@ def test_eyecite_can_add_citations_but_never_degrade_one():
 
 def test_court_parentheticals_survive_whichever_parser_runs():
     """The specific regression CI caught, asserted directly."""
-    import vericite
-    from vericite.core import Outcome
+    import lawcitebuster
+    from lawcitebuster.core import Outcome
 
-    report = vericite.bust(
+    report = lawcitebuster.bust(
         "Doe v. Roe, 892 F. Supp. 3d 445 (2d Cir. 2021).", all_checks=True
     )
     assert Outcome.FAIL in outcomes(report, "court_reporter_consistent"), (

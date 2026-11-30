@@ -1,4 +1,4 @@
-/* Veri-Cite front end.
+/* Law-Cite-Buster front end.
  *
  * Tries to run the real checker: Pyodide from jsDelivr, then the wheel served
  * from this page's own origin. If either is unavailable it falls back to a
@@ -11,7 +11,7 @@
 
   var PY = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
   // Rewritten by .github/workflows/pages.yml to the wheel it just built.
-  var WHEEL = "vendor/veri_cite-0.7.0-py3-none-any.whl";
+  var WHEEL = "vendor/law_cite_buster-0.7.0-py3-none-any.whl";
   var MAX = 25 * 1024 * 1024;
 
   var el = function (id) { return document.getElementById(id); };
@@ -80,7 +80,7 @@
         return window.loadPyodide({ indexURL: PY });
       })
       .then(function (py) {
-        status("Loading Veri-Cite\u2026", { progress: .7 });
+        status("Loading Law-Cite-Buster\u2026", { progress: .7 });
         // The site serves a real wheel, built in CI from this repo, so the
         // package is installed the ordinary way rather than written into
         // Pyodide's filesystem by hand.
@@ -89,7 +89,7 @@
             return py.runPythonAsync(
               "import micropip\n" +
               "await micropip.install('" + WHEEL + "')\n" +
-              "import vericite.web as web\n" +
+              "import lawcitebuster.web as web\n" +
               "web.version()\n"
             );
           })
@@ -230,7 +230,7 @@
     py.globals.set("_b", new Uint8Array(buf));
     return py.runPythonAsync(
       "import json, os, tempfile\n" +
-      "from vericite.extract import _docx_to_text\n" +
+      "from lawcitebuster.extract import _docx_to_text\n" +
       "_p = os.path.join(tempfile.mkdtemp(), 'u.docx')\n" +
       "try:\n" +
       "    open(_p,'wb').write(bytes(_b.to_py()))\n" +
@@ -543,7 +543,7 @@
 
   function toMarkdown(rep) {
     var out = [
-      "# Veri-Cite report: " + rep.document, "",
+      "# Law-Cite-Buster report: " + rep.document, "",
       "**Verdict: " + rep.verdict + "** \u2014 " + rep.counts.fail + " failed, " +
         rep.counts.warn + " warnings, " + rep.counts.skip + " unverified, " +
         rep.counts.pass + " passed.", ""
@@ -720,10 +720,10 @@
 
     el("try-sample").addEventListener("click", function (e) { e.stopPropagation(); runSample(); });
     el("download-json").addEventListener("click", function () {
-      if (state.report) download(base() + "-vericite.json", JSON.stringify(state.report, null, 2), "application/json");
+      if (state.report) download(base() + "-lawcitebuster.json", JSON.stringify(state.report, null, 2), "application/json");
     });
     el("download-md").addEventListener("click", function () {
-      if (state.report) download(base() + "-vericite.md", toMarkdown(state.report), "text/markdown");
+      if (state.report) download(base() + "-lawcitebuster.md", toMarkdown(state.report), "text/markdown");
     });
     el("shred").addEventListener("click", shred);
     el("show-catalogue").addEventListener("click", showCatalogue);

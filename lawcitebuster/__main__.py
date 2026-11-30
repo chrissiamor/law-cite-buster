@@ -1,4 +1,4 @@
-"""Entry point for ``python -m vericite``."""
+"""Entry point for ``python -m lawcitebuster``."""
 
 from .cli import main
 
