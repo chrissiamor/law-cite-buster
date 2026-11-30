@@ -26,6 +26,8 @@ optional and off unless the package imports.
 from __future__ import annotations
 
 import collections
+import json
+import os
 import warnings
 from functools import lru_cache
 from typing import Any
@@ -33,6 +35,31 @@ from typing import Any
 # ---------------------------------------------------------------------------
 # courts-db
 # ---------------------------------------------------------------------------
+
+
+_COURTS_DATA = os.path.join(os.path.dirname(__file__), "data", "courts.json")
+
+#: Vendored courts-db, the same arrangement reporters.json already uses.
+#:
+#: court_known is advertised as running with no network and no optional
+#: dependency, but it only ever ran where the courts-db package happened to be
+#: installed. In the browser build nothing installs it, so the check reported
+#: "not checked" on every document while the page said it ran offline.
+#:
+#: Only the four fields the checks read are kept: citation_string, id, type and
+#: name. That is 1,961 courts in 233 KB rather than 2 MB of regexes and
+#: locations this package never looks at. Records with no citation_string are
+#: dropped, because the index is keyed on exactly that.
+@lru_cache(maxsize=1)
+def _vendored_courts() -> tuple[dict[str, Any], ...]:
+    try:
+        with open(_COURTS_DATA, "r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return ()
+    if not isinstance(payload, list):
+        return ()
+    return tuple(entry for entry in payload if isinstance(entry, dict))
 
 
 @lru_cache(maxsize=1)
@@ -45,10 +72,12 @@ def _courts_index() -> dict[str, list[dict[str, Any]]]:
     parenthetical. The records carry a ``citation_string`` field, so the
     usable index is the reverse one built here.
     """
-    try:
-        from courts_db import courts  # type: ignore
-    except Exception:
-        return {}
+    courts = _vendored_courts()
+    if not courts:
+        try:
+            from courts_db import courts  # type: ignore
+        except Exception:
+            return {}
 
     index: dict[str, list[dict[str, Any]]] = collections.defaultdict(list)
     for court in courts:
