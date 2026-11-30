@@ -1,0 +1,35 @@
+# Cloudflare Worker config for the citation-lookup proxy.
+#
+# Three things to fill in before `wrangler deploy`:
+#
+#   1. ALLOWED_ORIGIN  the exact origin of your site, scheme and all. The
+#                      Worker sends CORS headers only to this origin, so a
+#                      copy of the front end hosted elsewhere cannot call it.
+#                      For GitHub Pages that is the bare origin with no path:
+#                      https://chrissiamor.github.io
+#
+#   2. the two KV ids  from `wrangler kv namespace create CITE_KV` and
+#                      `wrangler kv namespace create RATE_KV`, which print
+#                      the id to paste here. Both blocks are optional: delete
+#                      them and the Worker still runs, with no cache and no
+#                      rate limiting. Keeping them is kinder to a free
+#                      service other people depend on.
+#
+#   3. the token       NOT here. `wrangler secret put COURTLISTENER_TOKEN`
+#                      stores it encrypted. It must never be in this file,
+#                      because this file is in a public repository.
+
+name = "lawcitebuster-citations"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://chrissiamor.github.io"
+
+[[kv_namespaces]]
+binding = "CITE_KV"
+id = "PASTE_THE_CITE_KV_ID_HERE"
+
+[[kv_namespaces]]
+binding = "RATE_KV"
+id = "PASTE_THE_RATE_KV_ID_HERE"

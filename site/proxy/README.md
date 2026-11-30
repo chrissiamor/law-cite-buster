@@ -51,24 +51,10 @@ wrangler secret put COURTLISTENER_TOKEN   # from courtlistener.com/profile/apike
 wrangler deploy
 ```
 
-`wrangler.toml`:
-
-```toml
-name = "lawcitebuster-citations"
-main = "worker.js"
-compatibility_date = "2026-01-01"
-
-[vars]
-ALLOWED_ORIGIN = "https://your-site.example"
-
-[[kv_namespaces]]
-binding = "CITE_KV"
-id = "..."
-
-[[kv_namespaces]]
-binding = "RATE_KV"
-id = "..."
-```
+`wrangler.toml` is already in this folder. Fill in the two KV ids that the
+`kv namespace create` commands print, and check ALLOWED_ORIGIN matches your
+site's origin. The token does not go in that file: `wrangler secret put`
+stores it encrypted, and this repository is public.
 
 Both KV bindings are optional. Without `CITE_KV` nothing is cached and you
 will hit CourtListener far harder; without `RATE_KV` there is no rate
@@ -78,6 +64,23 @@ citizen of a free service that other people depend on.
 
 Only conclusive answers are cached. An outage must not become a permanent
 "unverified" for every later visitor.
+
+## Then two edits in the site
+
+```js
+// site/config.js
+citationProxy: "https://lawcitebuster-citations.<your-subdomain>.workers.dev",
+```
+
+```html
+<!-- site/index.html, in the Content-Security-Policy meta -->
+connect-src 'self' https://cdn.jsdelivr.net https://lawcitebuster-citations.<your-subdomain>.workers.dev;
+```
+
+Both are required. Setting the first without the second leaves the browser
+blocking every request, which is the policy doing its job: widening what the
+page may contact should be a visible edit, not a side effect of a config
+value. The page says so when the lookup fails for that reason.
 
 ## Wiring it into the site
 
