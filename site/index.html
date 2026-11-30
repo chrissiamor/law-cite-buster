@@ -250,15 +250,23 @@ tbody tr[data-v=skip] .rl{color:var(--quiet)} tbody tr[data-v=pass] .rl{color:va
 .ckl{list-style:none; margin:0; padding:0}
 .ckl li{display:grid; grid-template-columns:22px 1fr; gap:10px; padding:9px 0; border-bottom:1px solid var(--rule); font-size:15px}
 .ckl li:last-child{border-bottom:0}
+.ckl.outcomes li{grid-template-columns:42px 1fr}
 .ckl .y{color:var(--moss); font-family:var(--mono); font-size:13px}
 .ckl .n{color:var(--quiet); font-family:var(--mono); font-size:13px}
 .ckl b{color:var(--ink); font-weight:500; font-family:var(--mono); font-size:13.5px}
 .steps{margin:0; padding-left:22px; font-size:15px}
 .steps li{padding:6px 0}
-.steps code,.inline-code{font:400 13px/1.5 var(--mono); background:var(--mist); padding:2px 6px}
+.steps code,.inline-code{font:400 13px/1.5 var(--mono); background:var(--mist); padding:2px 6px; overflow-wrap:anywhere}
 .opt{border-top:1px solid var(--rule); padding-top:20px; margin-top:26px}
 .opt-row{display:grid; grid-template-columns:20px 1fr; gap:12px; align-items:start}
-.opt-row input{margin-top:4px; width:15px; height:15px}
+.opt-row input[type=checkbox]{margin-top:4px; width:15px; height:15px}
+.corpus-pick{font:450 14px/1.4 var(--sans); color:var(--body); max-width:100%}
+.corpus-pick::file-selector-button{
+  font:450 14px/1 var(--sans); cursor:pointer; margin-right:12px;
+  padding:9px 15px; border:1px solid var(--rule-firm); border-radius:2px;
+  background:var(--paper); color:var(--ink);
+}
+.corpus-pick::file-selector-button:hover{border-color:var(--ink)}
 .opt-row b{display:block; color:var(--ink); font-weight:500; font-size:15px}
 .opt-note{font-size:14px; color:var(--quiet); line-height:1.55; margin-top:3px}
 .opt-status{margin:12px 0 0; padding:10px 12px; font-size:14px; background:var(--moss-wash); color:var(--moss)}
@@ -425,7 +433,7 @@ footer p{max-width:70ch; margin-bottom:8px}
             <button type="button" class="linkish" id="corpus-format">format</button>
           </span>
           <p style="margin:12px 0 0">
-            <input type="file" id="corpus-file" accept=".json,.jsonl" style="font-size:14px" />
+            <input type="file" id="corpus-file" class="corpus-pick" accept=".json,.jsonl" />
             <button type="button" class="linkish" id="corpus-clear" hidden>remove</button>
           </p>
           <p class="opt-status" id="corpus-status" hidden></p>
@@ -537,7 +545,7 @@ footer p{max-width:70ch; margin-bottom:8px}
       </div>
       <div>
         <h3>Four outcomes, not two</h3>
-        <ul class="ckl">
+        <ul class="ckl outcomes">
           <li><span class="y">pass</span><span>checked, and fine</span></li>
           <li><span class="n" style="color:var(--claret)">fail</span><span>checked, and wrong</span></li>
           <li><span class="n" style="color:var(--amber)">warn</span><span>checked, and questionable</span></li>
