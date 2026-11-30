@@ -97,7 +97,7 @@ Three bridges to the legal Python ecosystem. All optional, all degrading to
 
 | Extra | Library | What it adds | Tested here |
 |---|---|---|---|
-| `[courts]` | [courts-db](https://github.com/freelawproject/courts-db) | The `court_known` check: validates ~1,960 court abbreviations and reads each court's type | yes |
+| *(vendored)* | [courts-db](https://github.com/freelawproject/courts-db) | The `court_known` check: 1,961 court abbreviations and each court's type, bundled in `lawcitebuster/data/courts.json` | no, it ships with the package |
 | `[links]` | [CiteURL](https://github.com/raindrum/citeurl) | A free public URL on every finding | yes |
 | `[eyecite]` | [eyecite](https://github.com/freelawproject/eyecite) | Better citation extraction | **no, see below** |
 
