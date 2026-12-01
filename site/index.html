@@ -173,7 +173,7 @@ h1{
 .linkish:hover{color:var(--ink)}
 
 /* ---- status ---- */
-.status{margin:30px 0 0; padding:14px 16px; background:var(--mist); font-size:15px}
+.status{margin:30px 0 0; padding:14px 16px; background:var(--mist); font-size:15px; overflow-wrap:anywhere}
 .status.err{background:var(--claret-wash); color:var(--claret)}
 .status .track{height:2px; background:var(--rule); margin-top:11px}
 .status .track i{display:block; height:100%; background:var(--seal); width:0; transition:width .3s}
@@ -197,27 +197,28 @@ h1{
 .note.sent{background:var(--seal-wash)}
 .note pre{font:400 12.5px/1.75 var(--mono); margin:10px 0 0; max-height:170px; overflow:auto; color:var(--body)}
 
-.panel{margin-top:34px}
+.panel{margin-top:34px; min-width:0}
 .panel-top{display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--rule); margin-bottom:4px}
 .panel-top h2{font:500 19px/1.2 var(--serif)}
-.chips{display:flex; gap:6px; flex-wrap:wrap}
+.chips{display:flex; gap:6px; flex-wrap:wrap; min-width:0; max-width:100%}
 .chip-btn{font:450 12.5px/1 var(--sans); padding:6px 12px; border:1px solid var(--rule-firm); background:transparent; color:var(--body); cursor:pointer; border-radius:2px}
 .chip-btn:hover{border-color:var(--ink); color:var(--ink)}
 .chip-btn[aria-pressed=true]{background:var(--ink); border-color:var(--ink); color:var(--paper)}
 
 .findings{list-style:none; margin:0; padding:0}
-.findings li{padding:18px 0; border-bottom:1px solid var(--rule); display:grid; grid-template-columns:76px 1fr; gap:20px}
+.findings li{padding:30px 0; border-bottom:1px solid var(--rule); display:grid; grid-template-columns:180px minmax(0,1fr); gap:28px}
+.findings li > div{min-width:0}
 .f-mark{font:500 12px/1.6 var(--mono)}
 .f-mark.fail{color:var(--claret)} .f-mark.warn{color:var(--amber)}
 .f-mark.skip{color:var(--quiet)} .f-mark.pass{color:var(--moss)}
-.f-check{display:block; font-size:11px; color:var(--quiet); margin-top:3px}
-.f-subject{font:500 16px/1.35 var(--mono); color:var(--ink); margin:0 0 5px; word-break:break-word}
-.f-msg{margin:0; font-size:15px; max-width:var(--measure)}
-.f-fix{margin:9px 0 0; font-size:14px; color:var(--seal); padding-left:13px; border-left:2px solid var(--seal); max-width:var(--measure)}
+.f-check{display:block; font-size:11px; color:var(--quiet); margin-top:4px; overflow-wrap:anywhere}
+.f-subject{font:500 16px/1.35 var(--mono); color:var(--ink); margin:0 0 8px; overflow-wrap:anywhere}
+.f-msg{margin:0; font-size:15px; max-width:var(--measure); overflow-wrap:anywhere}
+.f-fix{margin:12px 0 0; font-size:14px; color:var(--seal); padding-left:13px; border-left:2px solid var(--seal); max-width:var(--measure)}
 .f-line{font-size:11px; color:var(--quiet)}
 .empty{font-size:15px; color:var(--quiet); padding:18px 0}
 
-.matrix-scroll{overflow-x:auto}
+.matrix-scroll{overflow-x:auto; max-width:100%}
 table.matrix{border-collapse:collapse; font:400 12.5px/1 var(--mono); margin-top:6px}
 table.matrix th,table.matrix td{padding:5px 6px; text-align:center}
 table.matrix thead th{color:var(--quiet); font-weight:400; cursor:help}
@@ -292,10 +293,15 @@ footer p{max-width:70ch; margin-bottom:8px}
 footer .credit{margin-top:26px; color:var(--quiet)}
 
 @media (max-width:860px){
+  .results.wrap{padding:0 18px}
   .cols{grid-template-columns:1fr; gap:40px}
   .ckl.libs li{grid-template-columns:1fr; gap:4px}
   .hero{padding-top:52px}
-  .findings li{grid-template-columns:1fr; gap:8px}
+  .findings li{grid-template-columns:minmax(0,1fr); gap:10px; padding:24px 0}
+  .f-mark{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px}
+  .f-check{display:inline; margin-top:0}
+  .panel-top{flex-direction:column; align-items:flex-start}
+  .chip-btn{padding:8px 12px}
   .tallies{gap:18px} .tallies div{text-align:left}
   .verdict{align-items:flex-start}
   table.matrix th.rl{max-width:160px}
