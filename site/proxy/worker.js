@@ -75,8 +75,11 @@ function json(body, status, extra) {
 }
 
 /* Normalize for caching so "410 U.S. 113" and "410 US 113" share an entry. */
+/* Bump the version when a change makes earlier cached answers wrong. v2:
+ * answers from before CourtListener's per-citation status was read could
+ * have stored a rate-limited or unknown-reporter citation as not found. */
 function cacheKey(citation) {
-  return "cl:" + citation.replace(/[.' ]/g, "").toLowerCase();
+  return "cl2:" + citation.replace(/[.' ]/g, "").toLowerCase();
 }
 
 async function rateLimited(env, request) {
