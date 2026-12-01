@@ -282,13 +282,19 @@ def check_pincite_in_range(doc: Document, ctx: CheckContext) -> Iterator[Finding
             continue
         authority = result.authority
         lo, hi = cite.pincite
-        verdict = authority.covers_page(hi)
+        # Both ends of a page range have to fall inside the opinion. A range
+        # that starts before the opinion does is wrong even if it ends inside.
+        ends = [authority.covers_page(lo), authority.covers_page(hi)]
+        verdict = False if False in ends else (None if None in ends else True)
         if verdict is None:
             yield Finding(
                 check="pincite_in_range",
                 outcome=Outcome.SKIP,
                 subject=cite.label,
-                message="Library does not report the opinion's page range.",
+                message=(
+                    f"{result.provider} has no page numbers for this opinion, so "
+                    "whether the pincite falls inside it could not be checked."
+                ),
                 location=_loc(cite),
             )
         elif verdict:
@@ -309,8 +315,9 @@ def check_pincite_in_range(doc: Document, ctx: CheckContext) -> Iterator[Finding
                 subject=cite.label,
                 message=(
                     f"Pincite {cite.pincite_text} is outside the opinion, which "
-                    f"runs from page {authority.first_page} to "
-                    f"{authority.last_page}."
+                    + (f"runs from page {authority.first_page} to {authority.last_page}."
+                       if authority.last_page is not None
+                       else f"begins on page {authority.first_page}.")
                 ),
                 severity=Severity.MAJOR,
                 location=_loc(cite),

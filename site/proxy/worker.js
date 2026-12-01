@@ -114,28 +114,30 @@ function stripTags(markup) {
 }
 
 /* Full opinion text for one cluster, for quote verification. */
-async function opinionText(clusterId, env) {
+async function fetchOpinions(clusterId, env) {
   if (!clusterId) return null;
   let response;
   try {
     response = await fetch(
-      "https://www.courtlistener.com/api/rest/v4/opinions/?cluster=" + encodeURIComponent(clusterId),
+      "https://www.courtlistener.com/api/rest/v4/opinions/?cluster=" + encodeURIComponent(clusterId) +
+        "&fields=plain_text,xml_harvard,html_with_citations,html",
       { headers: clHeaders(env) }
     );
   } catch (e) {
     return null;
   }
   if (!response.ok) return null;
-
-  let payload;
   try {
-    payload = await response.json();
+    const payload = await response.json();
+    return payload.results || [];
   } catch (e) {
     return null;
   }
+}
 
+function opinionTextFrom(records) {
   const chunks = [];
-  for (const opinion of (payload.results || [])) {
+  for (const opinion of (records || [])) {
     for (const field of ["plain_text", "xml_harvard", "html_with_citations", "html"]) {
       if (opinion[field]) {
         chunks.push(field === "plain_text" ? opinion[field] : stripTags(opinion[field]));
@@ -144,12 +146,66 @@ async function opinionText(clusterId, env) {
     }
   }
   if (!chunks.length) return null;
-
   const joined = chunks.join("\n\n");
   if (joined.length > MAX_TEXT_BYTES) {
     return { text: joined.slice(0, MAX_TEXT_BYTES), complete: false, truncated: true };
   }
   return { text: joined, complete: true, truncated: false };
+}
+
+/* The opinion's last page, read from its star pagination.
+ *
+ * Published opinions carry markers where each printed page begins,
+ * <span class="star-pagination" citation-index="1" label="487">*487</span>,
+ * one series per reporter the opinion is printed in. The last page is the
+ * highest marker in the series for the reporter being cited.
+ *
+ * Which series that is gets decided by position rather than by the index
+ * number: the cited reporter's markers start at or just after the opinion's
+ * first page there. Another reporter's numbering, Supreme Court Reporter
+ * pages against a U.S. Reports cite, starts hundreds of pages away and is
+ * never mistaken for it. Markers repeat inside footnotes, which is why the
+ * maximum is used and not the last one seen.
+ *
+ * No markers, as with many recent opinions taken from court websites, means
+ * no range. The pincite check then stays unverified rather than guessing. */
+function lastPageFrom(records, firstPage) {
+  if (!Number.isInteger(firstPage)) return null;
+  const series = {};
+  for (const opinion of (records || [])) {
+    const markup = opinion.html_with_citations || opinion.xml_harvard || "";
+    for (const m of markup.matchAll(/<span[^>]*class="star-pagination"[^>]*>/g)) {
+      const idx = (m[0].match(/citation-index="(\d+)"/) || [])[1] || "0";
+      const label = parseInt((m[0].match(/label="(\d+)"/) || [])[1], 10);
+      if (Number.isInteger(label)) (series[idx] = series[idx] || []).push(label);
+    }
+  }
+  let best = null;
+  for (const labels of Object.values(series)) {
+    const lo = Math.min(...labels);
+    const hi = Math.max(...labels);
+    if (lo < firstPage || lo - firstPage > 25) continue;
+    if (!best || lo < best.lo) best = { lo, hi };
+  }
+  return best ? best.hi : null;
+}
+
+/* Where the case begins in the cited reporter, from the case record itself.
+ * Not the cited page: CourtListener resolves a page in the middle of an
+ * opinion to that opinion, so "601 F.2d 1122" finds a case that begins at
+ * 1116, and 1116 is the start of its range. */
+function firstPageFrom(cluster, citation) {
+  const m = /^(\d+) (.+) (\d+)$/.exec(citation);
+  if (!m || !cluster) return null;
+  const vol = parseInt(m[1], 10);
+  const rep = normalizeCite(m[2]);
+  for (const c of (cluster.citations || [])) {
+    if (c && parseInt(c.volume, 10) === vol && normalizeCite(c.reporter) === rep) {
+      const page = parseInt(c.page, 10);
+      return Number.isInteger(page) ? page : null;
+    }
+  }
+  return null;
 }
 
 /* One upstream request for the whole document, not one per citation.
@@ -267,14 +323,16 @@ async function lookupCfr(items, env, withTextKeys) {
   return out;
 }
 
-async function lookupAll(citations, env, withText) {
+async function lookupAll(citations, env, withText, withPages) {
   const results = [];
   const misses = [];
 
   for (const citation of citations) {
     if (env.CITE_KV) {
       const hit = await env.CITE_KV.get(cacheKey(citation), { type: "json" });
-      if (hit && (!withText.has(citation) || hit.text)) {
+      // A cached answer that lacks something this request needs is refetched.
+      if (hit && (!withText.has(citation) || hit.text) &&
+          (!withPages.has(citation) || hit.pages_checked)) {
         results.push(Object.assign({ cached: true }, hit));
         continue;
       }
@@ -353,12 +411,25 @@ async function lookupAll(citations, env, withText) {
                 : c.absolute_url)
             : null
         };
-        if (withText.has(citation)) {
-          const body = await opinionText(c.id, env);
-          if (body) {
-            result.text = body.text;
-            result.text_is_complete = body.complete;
-            result.truncated = body.truncated;
+        const wantText = withText.has(citation);
+        const wantPages = withPages.has(citation);
+        if (wantText || wantPages) {
+          // One request serves both: the same records carry the text and the
+          // page markers.
+          const records = await fetchOpinions(c.id, env);
+          if (records && wantText) {
+            const body = opinionTextFrom(records);
+            if (body) {
+              result.text = body.text;
+              result.text_is_complete = body.complete;
+              result.truncated = body.truncated;
+            }
+          }
+          if (records && wantPages) {
+            const first = firstPageFrom(c, citation);
+            result.first_page = first;
+            result.last_page = lastPageFrom(records, first);
+            result.pages_checked = true;
           }
         }
       } else {
@@ -476,8 +547,20 @@ export default {
          .slice(0, MAX_TEXT_CITATIONS)
      );
 
+    /* Which citations carry a pincite, and so need the opinion's page range.
+     * Same gate as with_text: citation strings only, and only ones being
+     * looked up in this request. */
+    const acceptedSet = new Set(accepted);
+    const withPages = new Set(
+      (Array.isArray(body && body.with_pages) ? body.with_pages : [])
+        .filter(c => typeof c === "string" && c.length <= 48 && CITATION_RE.test(c.trim()))
+        .map(c => c.trim())
+        .filter(c => acceptedSet.has(c))
+        .slice(0, MAX_CITATIONS)
+    );
+
     const unique = Array.from(new Set(accepted));
-    const results = unique.length ? await lookupAll(unique, env, withText) : [];
+    const results = unique.length ? await lookupAll(unique, env, withText, withPages) : [];
     const uniqueCfr = Array.from(new Map(cfr.map(i => [i.title + ":" + i.section, i])).values());
     const statutes = uniqueCfr.length ? await lookupCfr(uniqueCfr, env, cfrWithText) : [];
 
