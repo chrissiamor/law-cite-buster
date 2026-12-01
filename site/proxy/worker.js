@@ -144,12 +144,35 @@ async function opinionText(clusterId, env) {
   return { text: joined, complete: true, truncated: false };
 }
 
-async function lookupOne(citation, env, wantText) {
-  if (env.CITE_KV) {
-    const hit = await env.CITE_KV.get(cacheKey(citation), { type: "json" });
-    // A cached metadata-only answer cannot satisfy a request that needs text.
-    if (hit && (!wantText || hit.text)) return Object.assign({ cached: true }, hit);
+/* One upstream request for the whole document, not one per citation.
+ *
+ * The citation-lookup endpoint reads a block of text and returns an entry for
+ * every citation it finds in it, up to 250. Asking one at a time meant a
+ * six-citation brief made six POSTs in the same second, which trips the
+ * per-minute request throttle: the fifth and sixth came back 429 and were
+ * reported unverified. One request carries the lot.
+ *
+ * This sends no more than it did before. The body is still only citation
+ * strings, each already matched against CITATION_RE, joined by newlines. */
+function normalizeCite(text) {
+  return String(text || "").toLowerCase().replace(/[.\s]/g, "");
+}
+
+async function lookupAll(citations, env, withText) {
+  const results = [];
+  const misses = [];
+
+  for (const citation of citations) {
+    if (env.CITE_KV) {
+      const hit = await env.CITE_KV.get(cacheKey(citation), { type: "json" });
+      if (hit && (!withText.has(citation) || hit.text)) {
+        results.push(Object.assign({ cached: true }, hit));
+        continue;
+      }
+    }
+    misses.push(citation);
   }
+  if (!misses.length) return results;
 
   const headers = Object.assign(
     { "Content-Type": "application/x-www-form-urlencoded" },
@@ -161,75 +184,91 @@ async function lookupOne(citation, env, wantText) {
     response = await fetch("https://www.courtlistener.com/api/rest/v4/citation-lookup/", {
       method: "POST",
       headers,
-      body: "text=" + encodeURIComponent(citation)
+      body: "text=" + encodeURIComponent(misses.join("\n\n"))
     });
   } catch (e) {
-    return { citation, status: "unavailable", detail: "could not reach CourtListener" };
+    return results.concat(misses.map(c =>
+      ({ citation: c, status: "unavailable", detail: "could not reach CourtListener" })));
   }
 
-  if (response.status === 429) {
-    return { citation, status: "unavailable", detail: "rate limited upstream" };
-  }
   if (!response.ok) {
-    return { citation, status: "unavailable", detail: "upstream HTTP " + response.status };
+    const detail = response.status === 429
+      ? "rate limited upstream"
+      : "upstream HTTP " + response.status;
+    return results.concat(misses.map(c => ({ citation: c, status: "unavailable", detail })));
   }
 
   let payload;
   try {
     payload = await response.json();
   } catch (e) {
-    return { citation, status: "unavailable", detail: "unreadable upstream response" };
+    return results.concat(misses.map(c =>
+      ({ citation: c, status: "unavailable", detail: "unreadable upstream response" })));
   }
 
-  const entries = Array.isArray(payload) ? payload : [payload];
-  let result = { citation, status: "not_found", detail: "no matching case" };
-
-  for (const entry of entries) {
+  // Index the response by every spelling of a citation it offers, so a
+  // normalized reply still lands on the citation that was asked about.
+  const byCite = new Map();
+  for (const entry of (Array.isArray(payload) ? payload : [payload])) {
     if (!entry || typeof entry !== "object") continue;
-    const clusters = entry.clusters || [];
-    if (clusters.length) {
-      const c = clusters[0];
-      const court = c.court && typeof c.court === "object"
-        ? (c.court.full_name || c.court.short_name || null)
-        : (c.court || null);
-      result = {
-        citation,
-        status: "found",
-        case_name: c.case_name || c.case_name_full || null,
-        court,
-        date_filed: c.date_filed || null,
-        url: c.absolute_url
-          ? (c.absolute_url.startsWith("/")
-              ? "https://www.courtlistener.com" + c.absolute_url
-              : c.absolute_url)
-          : null
-      };
-      if (wantText) {
-        const body = await opinionText(c.id, env);
-        if (body) {
-          result.text = body.text;
-          result.text_is_complete = body.complete;
-          result.truncated = body.truncated;
-        }
-      }
-      break;
-    }
-    if (entry.status === 404 || entry.status === "404") {
-      result = { citation, status: "not_found", detail: "CourtListener has no case at this citation" };
-      break;
+    const keys = [entry.citation].concat(entry.normalized_citations || []);
+    for (const key of keys) {
+      const k = normalizeCite(key);
+      if (k && !byCite.has(k)) byCite.set(k, entry);
     }
   }
 
-  // Only conclusive answers are cached; an outage must not become a permanent
-  // "unverified" for every later visitor.
-  if (env.CITE_KV && result.status !== "unavailable") {
-    const { cached, ...storable } = result;
-    await env.CITE_KV.put(cacheKey(citation), JSON.stringify(storable), {
-      expirationTtl: CACHE_SECONDS
-    });
+  for (const citation of misses) {
+    const entry = byCite.get(normalizeCite(citation));
+    let result;
+
+    if (!entry) {
+      // The endpoint read the text and found nothing at this citation.
+      result = { citation, status: "not_found", detail: "CourtListener has no case at this citation" };
+    } else {
+      const clusters = entry.clusters || [];
+      if (clusters.length) {
+        const c = clusters[0];
+        const court = c.court && typeof c.court === "object"
+          ? (c.court.full_name || c.court.short_name || null)
+          : (c.court || null);
+        result = {
+          citation,
+          status: "found",
+          case_name: c.case_name || c.case_name_full || null,
+          court,
+          date_filed: c.date_filed || null,
+          url: c.absolute_url
+            ? (c.absolute_url.startsWith("/")
+                ? "https://www.courtlistener.com" + c.absolute_url
+                : c.absolute_url)
+            : null
+        };
+        if (withText.has(citation)) {
+          const body = await opinionText(c.id, env);
+          if (body) {
+            result.text = body.text;
+            result.text_is_complete = body.complete;
+            result.truncated = body.truncated;
+          }
+        }
+      } else {
+        result = { citation, status: "not_found", detail: "CourtListener has no case at this citation" };
+      }
+    }
+
+    if (env.CITE_KV && result.status !== "unavailable") {
+      const { cached, ...storable } = result;
+      await env.CITE_KV.put(cacheKey(citation), JSON.stringify(storable), {
+        expirationTtl: CACHE_SECONDS
+      });
+    }
+    results.push(result);
   }
-  return result;
+
+  return results;
 }
+
 
 export default {
   async fetch(request, env) {
@@ -306,10 +345,7 @@ export default {
      );
 
     const unique = Array.from(new Set(accepted));
-    const results = [];
-    for (const citation of unique) {
-      results.push(await lookupOne(citation, env, withText.has(citation)));
-    }
+    const results = await lookupAll(unique, env, withText);
 
     return json({
       results,
