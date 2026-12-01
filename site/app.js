@@ -150,6 +150,7 @@
     var url = proxyUrl();
     var wanted = el("opt-lookup") && el("opt-lookup").checked;
     state.sentCitations = null;
+    if (url && !wanted) { lookupError = "off"; }
     if (!url || !wanted) { return Promise.resolve(null); }
 
     var py = state.py;
@@ -866,12 +867,14 @@
       try { host = new URL(url).host; } catch (e) { host = url; }
       el("opt-lookup").disabled = false;
       el("opt-lookup-note").textContent =
-        "Sends only the citation strings from your document, such as " +
-        "“410 U.S. 113”, to " + host + ". Your document is not sent, " +
-        "and the page lists exactly what was afterwards. Leave this off and " +
-        "nothing at all leaves this tab.";
+        "Sends only citation strings, such as “410 U.S. 113”, to " +
+        "CourtListener. Your document is never sent, and the results list " +
+        "exactly what was. Turn this off and nothing leaves this tab, but " +
+        "no case can be confirmed real.";
+      el("opt-lookup-note").title = "Through " + host;
     } else {
       el("opt-lookup").disabled = true;
+      el("opt-lookup").checked = false;
       el("opt-lookup-note").textContent =
         "No lookup service is wired into this page, so it cannot ask a " +
         "library whether a case exists. Load your own authority list below " +
