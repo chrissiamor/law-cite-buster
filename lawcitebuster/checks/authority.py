@@ -17,9 +17,10 @@ from ..providers import LookupResult, LookupStatus
 from ..textutil import case_names_match
 
 _DEFERRED = (
-    "CourtListener's free account allows only a few opinion downloads a "
-    "minute, so this one was not fetched on this run. Running the "
-    "check again picks up more, since earlier ones are remembered."
+    "the lookup service fetches opinions a few at a time to stay within "
+    "its sources' limits, and this one was still waiting when the run "
+    "ended. Running the check again picks it up, since earlier answers "
+    "are remembered."
 )
 
 
@@ -312,7 +313,9 @@ def check_pincite_in_range(doc: Document, ctx: CheckContext) -> Iterator[Finding
                 subject=cite.label,
                 message=(
                     f"Pincite {cite.pincite_text} is within pages "
-                    f"{authority.first_page}-{authority.last_page}."
+                    f"{authority.first_page}-{authority.last_page}"
+                    + (f" (page range from {authority.pages_source})."
+                       if authority.pages_source else ".")
                 ),
                 location=_loc(cite),
             )
@@ -326,6 +329,8 @@ def check_pincite_in_range(doc: Document, ctx: CheckContext) -> Iterator[Finding
                     + (f"runs from page {authority.first_page} to {authority.last_page}."
                        if authority.last_page is not None
                        else f"begins on page {authority.first_page}.")
+                    + (f" Page range from {authority.pages_source}."
+                       if authority.pages_source else "")
                 ),
                 severity=Severity.MAJOR,
                 location=_loc(cite),
