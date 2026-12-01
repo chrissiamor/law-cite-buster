@@ -157,7 +157,13 @@ def _citator() -> Any:
         # sequence, but neither should this hide warnings from our own code.
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
-            import citeurl  # type: ignore
+            # The vendored copy ships with this package and needs only pyyaml,
+            # so finding links work in the browser build. An installed
+            # CiteURL is used only if the vendored one cannot be imported.
+            try:
+                from ._vendor import citeurl  # type: ignore
+            except ImportError:
+                import citeurl  # type: ignore
     except Exception as exc:
         _citeurl_error = f"import failed: {type(exc).__name__}: {exc}"
         return None

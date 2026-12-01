@@ -132,7 +132,8 @@
       })
       .then(function (py) {
         status("Installing Law-Cite-Buster…");
-        return py.loadPackage("micropip").then(function () {
+        // pyyaml: the vendored CiteURL reads its citation templates with it.
+        return py.loadPackage(["micropip", "pyyaml"]).then(function () {
           return py.runPythonAsync(
             "import micropip\n" +
             "await micropip.install('" + WHEEL + "')\n" +
