@@ -673,6 +673,19 @@ def _extract_statutes(text: str, index: _LineIndex) -> list[StatuteCitation]:
 _SENTENCE_END_RE = re.compile(r"[.;:!?](?:\s|$)|\n\s*\n")
 
 
+#: Introductory signals that mark a citation as *not* the source of a direct
+#: quotation. Under Bluebook rule 1.2 the source of a direct quote takes no
+#: signal; "see", "cf.", "accord" and the rest introduce authority that
+#: supports, compares or agrees, never the words quoted. Narrower than
+#: _SIGNAL_RE on purpose: "quoting", "citing" and plain connectives are not here.
+_NOT_SOURCE_SIGNAL_RE = re.compile(
+    r"^[\s\"\'\u201c\u201d\u2018\u2019.,;:)\]]*"
+    r"(?:see(?:\s+also|\s+generally)?|but\s+see|but\s+cf\.?|cf\.?|compare|accord|contra)"
+    r"(?:\s|,|$)",
+    re.IGNORECASE,
+)
+
+
 def _same_clause(text: str, start: int, end: int) -> bool:
     """Whether two offsets sit in one clause, with no sentence break between.
 
@@ -735,6 +748,13 @@ def _nearest_citation(
         )
 
     if backward_eligible and forward is not None:
+        # A following citation introduced by a signal ("See also 21 C.F.R.
+        # 101.9") is additional authority, not the quote's source, so the
+        # citation the quote hangs off grammatically keeps it however close
+        # the signalled one sits. Only this tie is affected: with no eligible
+        # preceding citation the following one still wins, signal or not.
+        if text and _NOT_SOURCE_SIGNAL_RE.match(text[end:forward[1].cite_start]):
+            return backward[1]
         # Both plausible: take the closer, with the tie going forward.
         return backward[1] if backward[0] < forward[0] else forward[1]
     if backward_eligible:

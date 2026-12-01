@@ -75,17 +75,29 @@
         // Opinion text is asked for only where a quotation hangs off the
         // citation: opinions are large and most citations do not need one.
         var needText = parsed.need_text || [];
-        if (!citations.length) { return null; }
+        // C.F.R. sections go to eCFR through the same proxy. Each is a title
+        // number and a section number, nothing more; the document's date
+        // stays here, because the comparison against it happens in Python.
+        var cfr = parsed.cfr || [];
+        var cfrNeedText = parsed.cfr_need_text || [];
+        var total = citations.length + cfr.length;
+        if (!total) { return null; }
         status(
-          "Looking up " + citations.length + " citation" +
-          (citations.length === 1 ? "" : "s") +
-          (needText.length ? ", with opinion text for " + needText.length : "") + "\u2026",
+          "Looking up " + total + " citation" + (total === 1 ? "" : "s") +
+          (needText.length + cfrNeedText.length
+            ? ", with full text for " + (needText.length + cfrNeedText.length) : "") + "\u2026",
           { progress: .93 }
         );
+        var sent = citations.concat(cfr.map(function (c) { return c.cite; }));
         return fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ citations: citations, with_text: needText })
+          body: JSON.stringify({
+            citations: citations,
+            with_text: needText,
+            cfr: cfr.map(function (c) { return { title: c.title, section: c.section }; }),
+            cfr_with_text: cfrNeedText
+          })
         }).then(function (response) {
           if (!response.ok) {
             return response.json().catch(function () { return {}; })
@@ -95,8 +107,11 @@
           }
           return response.json();
         }).then(function (body) {
-          state.sentCitations = citations;
-          return (body && body.results) || null;
+          state.sentCitations = sent;
+          return {
+            results: (body && body.results) || null,
+            statutes: (body && body.statutes) || null
+          };
         });
       })
       .catch(function (err) {
@@ -299,12 +314,13 @@
     status("Checking " + text.length.toLocaleString() + " characters\u2026", { progress: .9 });
     lookupWarning = null;
     var py = state.py;
-    return maybeLookup(text).then(function (lookups) {
+    return maybeLookup(text).then(function (answers) {
       var req = JSON.stringify({
         text: text,
         name: name,
         corpus_json: state.corpusJson,
-        lookups: lookups,
+        lookups: answers && answers.results,
+        statute_lookups: answers && answers.statutes,
         // Only a comprehensive source may call a citation fake. An operator
         // pointing this at a partial corpus must say so in config.js, or a
         // missing case would be reported as invented.
@@ -454,8 +470,11 @@
     el("sent-text").textContent =
       "You turned on the existence check, so " + state.sentCitations.length +
       " citation strings were sent to " + host + " and checked against " +
-      (CONFIG.citationProxyLabel || "a law library") + ". Your document was " +
-      "not sent. This is the complete list of what left this tab:";
+      (CONFIG.citationProxyLabel || "a law library") +
+      (state.sentCitations.some(function (c) { return /C\.F\.R\./.test(c); })
+        ? " and the eCFR" : "") +
+      ". Your document was not sent, and neither was its date. " +
+      "This is the complete list of what left this tab:";
     el("sent-list").textContent = state.sentCitations.join("\n");
   }
 
