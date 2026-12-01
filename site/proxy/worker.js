@@ -52,6 +52,14 @@ const RATE_LIMIT_PER_MINUTE = 30;
 const MAX_TEXT_BYTES = 400000;
 const MAX_TEXT_CITATIONS = 25;
 
+/* Opinion downloads per request. Each is a separate CourtListener call and a
+ * large JSON body: a free CourtListener account allows about 5 such calls a
+ * minute, and a free Worker has a small CPU budget per request, so 40 of
+ * them in one batch crashed the Worker and lost every lookup in it. Quotes
+ * are served first; a pincite past the cap is left unchecked (unverified),
+ * and is picked up on a later run once the cache holds the others. */
+const MAX_OPINION_FETCHES = 4;
+
 function cors(origin, allowed) {
   const headers = {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -119,13 +127,17 @@ function stripTags(markup) {
 }
 
 /* Full opinion text for one cluster, for quote verification. */
-async function fetchOpinions(clusterId, env) {
+async function fetchOpinions(clusterId, env, wantText) {
   if (!clusterId) return null;
   let response;
   try {
+    // Page markers live in html_with_citations; the other fields are only
+    // worth their size when the text itself is needed.
+    const fields = wantText ? "plain_text,xml_harvard,html_with_citations,html"
+                            : "html_with_citations";
     response = await fetch(
       "https://www.courtlistener.com/api/rest/v4/opinions/?cluster=" + encodeURIComponent(clusterId) +
-        "&fields=plain_text,xml_harvard,html_with_citations,html",
+        "&fields=" + fields,
       { headers: clHeaders(env) }
     );
   } catch (e) {
@@ -331,6 +343,7 @@ async function lookupCfr(items, env, withTextKeys) {
 async function lookupAll(citations, env, withText, withPages) {
   const results = [];
   const misses = [];
+  let fetchesLeft = MAX_OPINION_FETCHES;
 
   for (const citation of citations) {
     if (env.CITE_KV) {
@@ -345,6 +358,7 @@ async function lookupAll(citations, env, withText, withPages) {
     misses.push(citation);
   }
   if (!misses.length) return results;
+  misses.sort((a, b) => (withText.has(b) ? 1 : 0) - (withText.has(a) ? 1 : 0));
 
   const headers = Object.assign(
     { "Content-Type": "application/x-www-form-urlencoded" },
@@ -448,10 +462,13 @@ async function lookupAll(citations, env, withText, withPages) {
         };
         const wantText = withText.has(citation);
         const wantPages = withPages.has(citation);
-        if (wantText || wantPages) {
+        if ((wantText || wantPages) && fetchesLeft <= 0) {
+          result.deferred = true;
+        } else if (wantText || wantPages) {
+          fetchesLeft -= 1;
           // One request serves both: the same records carry the text and the
           // page markers.
-          const records = await fetchOpinions(c.id, env);
+          const records = await fetchOpinions(c.id, env, wantText);
           if (records && wantText) {
             const body = opinionTextFrom(records);
             if (body) {
@@ -486,7 +503,22 @@ async function lookupAll(citations, env, withText, withPages) {
 
 
 export default {
+  /* Any crash still answers with CORS headers and a reason. Without them the
+   * browser sees only "failed to fetch" and the whole batch is lost with no
+   * explanation. */
   async fetch(request, env) {
+    try {
+      return await handle(request, env);
+    } catch (e) {
+      const corsHeaders = cors(request.headers.get("Origin"), env.ALLOWED_ORIGIN || "*");
+      return json({ error: "The lookup service failed: " + ((e && e.message) || e) },
+        500, corsHeaders);
+    }
+  }
+};
+
+async function handle(request, env) {
+  {
     const allowed = env.ALLOWED_ORIGIN || "*";
     const origin = request.headers.get("Origin");
     const corsHeaders = cors(origin, allowed);
@@ -610,7 +642,7 @@ export default {
             "so this endpoint cannot tell you an authority is still good law."
     }, 200, corsHeaders);
   }
-};
+}
 
 /* No named exports. Cloudflare reads every named export of a Worker module
  * as an additional entrypoint, and expects each to be a class extending

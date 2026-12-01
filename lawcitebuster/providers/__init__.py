@@ -76,6 +76,9 @@ class Authority:
     parallel_cites: list[str] = field(default_factory=list)
     url: str | None = None
     source: str = ""
+    #: The source skipped fetching the opinion this time (a rate or size
+    #: budget), so missing pages or text say nothing about the opinion.
+    deferred: bool = False
     #: Whether ``text`` is the full opinion or an excerpt.  Quote checking is
     #: only meaningful against full text.
     text_is_complete: bool = False
