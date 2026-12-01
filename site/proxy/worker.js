@@ -320,4 +320,8 @@ export default {
   }
 };
 
-export { CITATION_RE, MAX_CITATIONS, MAX_BODY_BYTES, cacheKey };
+/* No named exports. Cloudflare reads every named export of a Worker module
+ * as an additional entrypoint, and expects each to be a class extending
+ * WorkerEntrypoint or DurableObject. Exporting plain constants here made the
+ * dashboard reject the deploy with "The Worker deploy did not complete."
+ * These were only ever test hooks and nothing imported them. */
