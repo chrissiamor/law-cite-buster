@@ -36,5 +36,5 @@ window.LAWCITEBUSTER_CONFIG = {
   citationProxyComprehensive: true,
 
   /* Name shown to visitors in findings, e.g. "Found in courtlistener". */
-  citationProxyLabel: "courtlistener"
+  citationProxyLabel: "CourtListener"
 };

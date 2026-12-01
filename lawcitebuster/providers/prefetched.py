@@ -53,6 +53,9 @@ class PrefetchedProvider:
     ) -> None:
         self._comprehensive = comprehensive
         self.source = source or self.name
+        # Messages name the library the answer came from ("CourtListener"),
+        # not this class's internal name.
+        self.name = self.source
         self._found: dict[str, Authority] = {}
         self._missing: dict[str, str] = {}
         self._unavailable: dict[str, str] = {}
@@ -135,7 +138,7 @@ class PrefetchedProvider:
 
     def lookup_statute(self, code: str, title: str | None, section: str) -> LookupResult:
         return LookupResult.unavailable(
-            f"{self.source} returns case law only", provider=self.source
+            "covers case law only, not statutes or regulations", provider=self.source
         )
 
 
@@ -186,7 +189,7 @@ class PrefetchedStatuteProvider:
     existing because a regulations database has no record of it.
     """
 
-    name = "ecfr"
+    name = "eCFR"
 
     def __init__(self, results: Iterable[dict[str, Any]] | None = None) -> None:
         self._found: dict[str, Authority] = {}
@@ -268,10 +271,9 @@ class PrefetchedStatuteProvider:
                     # its start unknown keeps it out of amendments_after().
                     effective_from=None if i == 0 else date,
                     effective_to=None if is_last else substantive[i + 1][0],
-                    note=(
-                        "earliest version in eCFR history" if i == 0
-                        else f"amended {date}"
-                    ),
+                    # The finding already lists the amendment dates; a note
+                    # repeating each one doubled every message.
+                    note="earliest version in eCFR history" if i == 0 else "",
                 )
             )
 
@@ -294,8 +296,10 @@ class PrefetchedStatuteProvider:
 
     def lookup_statute(self, code: str, title: str | None, section: str) -> LookupResult:
         if code.replace(".", "").replace(" ", "").upper() != "CFR":
+            other = "the U.S. Code" if code.replace(".", "").replace(" ", "").upper() == "USC" \
+                else code.rstrip(".")
             return LookupResult.unavailable(
-                f"eCFR covers the C.F.R. only, not {code}", provider=self.name
+                f"covers federal regulations only, not {other}", provider=self.name
             )
         try:
             key = cfr_key(title, section)
