@@ -379,12 +379,16 @@ unused definition, and an undefined term of art.
 ## Status
 
 Alpha. The offline checks, the local corpus backend, `.docx` extraction and
-the full check framework are exercised by 149 tests. The CourtListener and
-eCFR backends were written against the documented APIs but could not be
-exercised against the live services in the environment where this was built.
-Treat their HTTP details as the part most likely to need a fix, and note that
-the three-valued return type means a broken backend degrades to `?` rather
-than to a false clean report.
+the full check framework are exercised by 255 tests.
+
+The browser path to the live services, through the Cloudflare Worker in
+`site/proxy/`, has been run against them: CourtListener case lookups and
+opinion text, and eCFR amendment histories and section text, all verified
+end to end on 30 November 2026. The command-line backends, `--courtlistener`
+and `--ecfr`, call the same services directly and have not been run against
+them. Treat their HTTP details as the part most likely to need a fix, and
+note that the three-valued return type means a broken backend degrades to
+`?` rather than to a false clean report.
 
 Coverage is US-centric: the reporter table and citation patterns assume US
 conventions. The architecture does not: a UK or EU citation parser and
