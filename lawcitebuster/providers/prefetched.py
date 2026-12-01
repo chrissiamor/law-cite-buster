@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from typing import Any, Iterable
 
-from . import Authority, LookupResult, case_key
+from . import Authority, LookupResult, Version, case_key
 
 _CITE_RE = re.compile(r"^\s*(?P<volume>\d{1,4})\s+(?P<reporter>.+?)\s+(?P<page>\d{1,5})\s*$")
 
@@ -136,4 +136,177 @@ class PrefetchedProvider:
     def lookup_statute(self, code: str, title: str | None, section: str) -> LookupResult:
         return LookupResult.unavailable(
             f"{self.source} returns case law only", provider=self.source
+        )
+
+
+
+# ---------------------------------------------------------------------------
+# Regulations: eCFR answers replayed the same way
+# ---------------------------------------------------------------------------
+
+#: A trailing run of paragraph designators, "(b)" or "(c)(3)(ii)", which name a
+#: paragraph inside a section rather than the section itself. eCFR is queried
+#: by section, so "60.4(b)" is asked about as "60.4". A designator that is part
+#: of the section's own identifier, as in "1.501(c)(3)-1", is not at the end
+#: and is kept.
+_PARAGRAPH_TAIL = re.compile(r"(\([A-Za-z0-9]{1,4}\))+$")
+
+#: The shape of a CFR section identifier, checked here and again in the Worker.
+CFR_SECTION_RE = re.compile(r"^\d{1,5}\.\d{1,6}[A-Za-z0-9().\-]{0,20}$")
+
+
+def cfr_base_section(section: str) -> str:
+    return _PARAGRAPH_TAIL.sub("", re.sub(r"\s+", "", str(section or "")))
+
+
+def cfr_key(title: Any, section: str) -> str:
+    return f"{int(title)}:{cfr_base_section(section)}"
+
+
+class PrefetchedStatuteProvider:
+    """Replays eCFR answers the front end fetched through the proxy.
+
+    The proxy returns each section's full amendment history: the date of every
+    version eCFR records, whether it was substantive, and whether the section
+    was removed. Python turns that into Version records and the ordinary
+    temporal checks do the rest, so the comparison against the document's date
+    happens here, in the browser. The document's date is never sent anywhere.
+
+    Two choices that keep it honest:
+
+    *   eCFR's point-in-time history begins in January 2017, so the earliest
+        record is when the history starts, not an amendment. Its start date is
+        left unknown, so it is never counted as a change the document missed.
+    *   Editorial versions, which eCFR marks non-substantive, are left out of
+        the amendment record. A corrected typo is not law changing under a
+        brief.
+
+    It covers the C.F.R. only. Every other code reports "unavailable", never
+    "not found", so a United States Code section is never accused of not
+    existing because a regulations database has no record of it.
+    """
+
+    name = "ecfr"
+
+    def __init__(self, results: Iterable[dict[str, Any]] | None = None) -> None:
+        self._found: dict[str, Authority] = {}
+        self._missing: dict[str, str] = {}
+        self._unavailable: dict[str, str] = {}
+        self._load(results or [])
+
+    @property
+    def comprehensive(self) -> bool:
+        # The eCFR is the official edition of the C.F.R. A section it has no
+        # history for, on a title it does publish, does not exist.
+        return True
+
+    @property
+    def size(self) -> int:
+        return len(self._found) + len(self._missing)
+
+    def _load(self, results: Iterable[dict[str, Any]]) -> None:
+        for entry in results:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                title = int(entry.get("title"))
+            except (TypeError, ValueError):
+                continue
+            section = cfr_base_section(entry.get("section") or "")
+            if not (1 <= title <= 50) or not CFR_SECTION_RE.match(section):
+                continue
+            key = cfr_key(title, section)
+            status = str(entry.get("status") or "").lower()
+
+            if status == "found":
+                authority = self._authority(title, section, entry)
+                if authority is None:
+                    self._unavailable[key] = "eCFR answer was incomplete"
+                else:
+                    self._found[key] = authority
+            elif status == "not_found":
+                self._missing[key] = str(
+                    entry.get("detail")
+                    or f"eCFR has no {title} C.F.R. § {section}"
+                )
+            else:
+                self._unavailable[key] = str(entry.get("detail") or "eCFR lookup did not complete")
+
+    def _authority(self, title: int, section: str, entry: dict[str, Any]) -> Authority | None:
+        as_of = str(entry.get("as_of") or "")
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", as_of):
+            return None
+
+        records = []
+        for v in entry.get("versions") or []:
+            if not isinstance(v, dict):
+                continue
+            date = str(v.get("date") or "")
+            if re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+                records.append(
+                    (date, v.get("substantive") is not False, bool(v.get("removed")))
+                )
+        if not records:
+            return None
+        records.sort()
+
+        removed_on = records[-1][0] if records[-1][2] else None
+        substantive = [r for r in records if r[1]]
+        if not substantive:
+            substantive = records[:1]
+
+        text = entry.get("text")
+        text = text if isinstance(text, str) and text.strip() else None
+
+        versions: list[Version] = []
+        for i, (date, _, _removed) in enumerate(substantive):
+            is_last = i == len(substantive) - 1
+            versions.append(
+                Version(
+                    text=(text or "") if is_last else "",
+                    # The first record is where eCFR's history begins. Leaving
+                    # its start unknown keeps it out of amendments_after().
+                    effective_from=None if i == 0 else date,
+                    effective_to=None if is_last else substantive[i + 1][0],
+                    note=(
+                        "earliest version in eCFR history" if i == 0
+                        else f"amended {date}"
+                    ),
+                )
+            )
+
+        return Authority(
+            cite=f"{title} C.F.R. § {section}",
+            text=text,
+            text_is_complete=bool(text) and bool(entry.get("text_is_complete")),
+            date_filed=as_of,
+            url=f"https://www.ecfr.gov/current/title-{title}/section-{section}",
+            source=self.name,
+            versions=versions,
+            tracks_versions=True,
+            repealed_on=removed_on,
+            raw={"as_of": as_of, "via": "ecfr", "editorial_versions":
+                 len(records) - len([r for r in records if r[1]])},
+        )
+
+    def lookup_case(self, volume: int, reporter: str, page: int) -> LookupResult:
+        return LookupResult.unavailable("eCFR covers regulations only", provider=self.name)
+
+    def lookup_statute(self, code: str, title: str | None, section: str) -> LookupResult:
+        if code.replace(".", "").replace(" ", "").upper() != "CFR":
+            return LookupResult.unavailable(
+                f"eCFR covers the C.F.R. only, not {code}", provider=self.name
+            )
+        try:
+            key = cfr_key(title, section)
+        except (TypeError, ValueError):
+            return LookupResult.unavailable("no title number to look up", provider=self.name)
+        if key in self._found:
+            return LookupResult.hit(self._found[key], provider=self.name)
+        if key in self._missing:
+            return LookupResult.missing(self._missing[key], provider=self.name)
+        if key in self._unavailable:
+            return LookupResult.unavailable(self._unavailable[key], provider=self.name)
+        return LookupResult.unavailable(
+            "this section was not submitted for lookup", provider=self.name
         )

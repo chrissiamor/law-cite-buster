@@ -26,7 +26,15 @@
 const CITATION_RE = /^\d{1,4} [A-Z][A-Za-z.' ]{0,18}(?:2d|3d|4th)? \d{1,5}$/;
 
 const MAX_CITATIONS = 60;
-const MAX_BODY_BYTES = 4096;
+const MAX_BODY_BYTES = 8192;
+
+/* C.F.R. sections. Same structural rule as CITATION_RE: a title number from 1
+ * to 50 and a section identifier, "60.4" or "1.501(c)(3)-1", and nothing that
+ * could carry prose. Checked again in Python on the way back. */
+const CFR_SECTION_RE = /^\d{1,5}\.\d{1,6}[A-Za-z0-9().\-]{0,20}$/;
+const MAX_CFR = 25;
+const ECFR = "https://www.ecfr.gov/api/versioner/v1";
+const ECFR_TITLES_SECONDS = 60 * 60 * 6;
 const CACHE_SECONDS = 60 * 60 * 24 * 7;
 const RATE_LIMIT_PER_MINUTE = 30;
 
@@ -156,6 +164,107 @@ async function opinionText(clusterId, env) {
  * strings, each already matched against CITATION_RE, joined by newlines. */
 function normalizeCite(text) {
   return String(text || "").toLowerCase().replace(/[.\s]/g, "");
+}
+
+/* The date each title is current to. eCFR publishes on its own schedule, so
+ * "today" is not a date it can answer for; asking for text as of a date it
+ * has not reached returns an error. Cached for a few hours. */
+async function ecfrTitleDates(env) {
+  if (env.CITE_KV) {
+    const hit = await env.CITE_KV.get("ecfr:titles", { type: "json" });
+    if (hit) return hit;
+  }
+  const r = await fetch(ECFR + "/titles.json", { headers: { "Accept": "application/json",
+    "User-Agent": "lawcitebuster-proxy/0.5 (+citation verification)" } });
+  if (!r.ok) throw new Error("eCFR titles HTTP " + r.status);
+  const body = await r.json();
+  const dates = {};
+  for (const t of (body.titles || [])) {
+    if (t && t.number && t.up_to_date_as_of && !t.reserved) dates[String(t.number)] = t.up_to_date_as_of;
+  }
+  if (env.CITE_KV) {
+    await env.CITE_KV.put("ecfr:titles", JSON.stringify(dates), { expirationTtl: ECFR_TITLES_SECONDS });
+  }
+  return dates;
+}
+
+/* Amendment history for each section, and its current text where a quotation
+ * depends on it.
+ *
+ * The history is the list eCFR keeps of every version of the section: its
+ * date, whether the change was substantive, and whether the section was
+ * removed. The browser compares that against the document's date itself, so
+ * the date the document speaks as of never leaves it.
+ *
+ * eCFR answers a section it has never had with 200 and an empty list, not a
+ * 404, so "no versions" is what not_found means here. */
+async function lookupCfr(items, env, withTextKeys) {
+  let dates;
+  try {
+    dates = await ecfrTitleDates(env);
+  } catch (e) {
+    return items.map(i => ({ title: i.title, section: i.section, status: "unavailable",
+      detail: "could not reach eCFR" }));
+  }
+
+  const headers = { "Accept": "application/json",
+    "User-Agent": "lawcitebuster-proxy/0.5 (+citation verification)" };
+  const out = [];
+
+  for (const { title, section } of items) {
+    const key = title + ":" + section;
+    const asOf = dates[String(title)];
+    if (!asOf) {
+      out.push({ title, section, status: "not_found", detail: "eCFR does not publish title " + title });
+      continue;
+    }
+    const wantText = withTextKeys.has(key);
+    const ck = "ecfr:" + key + ":" + asOf + (wantText ? ":t" : "");
+
+    if (env.CITE_KV) {
+      const hit = await env.CITE_KV.get(ck, { type: "json" });
+      if (hit) { out.push(Object.assign({ cached: true }, hit)); continue; }
+    }
+
+    let result;
+    try {
+      const v = await fetch(ECFR + "/versions/title-" + title + ".json?section=" +
+        encodeURIComponent(section), { headers });
+      if (v.status === 429) {
+        result = { title, section, status: "unavailable", detail: "rate limited by eCFR" };
+      } else if (!v.ok) {
+        result = { title, section, status: "unavailable", detail: "eCFR HTTP " + v.status };
+      } else {
+        const body = await v.json();
+        const versions = (body.content_versions || [])
+          .filter(x => x && x.identifier === section && /^\d{4}-\d{2}-\d{2}$/.test(x.date || ""))
+          .map(x => ({ date: x.date, substantive: x.substantive !== false, removed: !!x.removed }));
+        if (!versions.length) {
+          result = { title, section, status: "not_found",
+            detail: "eCFR has no " + title + " C.F.R. \u00a7 " + section };
+        } else {
+          result = { title, section, status: "found", as_of: asOf, versions };
+          if (wantText) {
+            const f = await fetch(ECFR + "/full/" + asOf + "/title-" + title + ".xml?section=" +
+              encodeURIComponent(section), { headers: { "User-Agent": headers["User-Agent"] } });
+            if (f.ok) {
+              const text = stripTags(await f.text()).replace(/\s+/g, " ").trim();
+              result.text = text.slice(0, MAX_TEXT_BYTES);
+              result.text_is_complete = text.length <= MAX_TEXT_BYTES;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      result = { title, section, status: "unavailable", detail: "could not reach eCFR" };
+    }
+
+    if (env.CITE_KV && result.status !== "unavailable") {
+      await env.CITE_KV.put(ck, JSON.stringify(result), { expirationTtl: CACHE_SECONDS });
+    }
+    out.push(result);
+  }
+  return out;
 }
 
 async function lookupAll(citations, env, withText) {
@@ -302,10 +411,33 @@ export default {
       return json({ error: "Malformed JSON." }, 400, corsHeaders);
     }
 
-    const citations = Array.isArray(body && body.citations) ? body.citations : null;
-    if (!citations) {
-      return json({ error: "Expected {\"citations\": [\"410 U.S. 113\", ...]}." }, 400, corsHeaders);
+    const citations = Array.isArray(body && body.citations) ? body.citations : [];
+    const cfrRaw = Array.isArray(body && body.cfr) ? body.cfr : [];
+    if (!citations.length && !cfrRaw.length) {
+      return json({ error: "Expected {\"citations\": [\"410 U.S. 113\", ...]} and/or " +
+        "{\"cfr\": [{\"title\": 40, \"section\": \"60.4\"}]}." }, 400, corsHeaders);
     }
+    if (cfrRaw.length > MAX_CFR) {
+      return json({ error: "At most " + MAX_CFR + " C.F.R. sections per request." }, 413, corsHeaders);
+    }
+    // The same structural guarantee for regulations: a title number and a
+    // section identifier per item, or the whole request is refused.
+    const cfr = [];
+    for (const item of cfrRaw) {
+      const title = item && Number.isInteger(item.title) ? item.title : NaN;
+      const section = item && typeof item.section === "string" ? item.section.trim() : "";
+      if (!(title >= 1 && title <= 50) || section.length > 32 || !CFR_SECTION_RE.test(section)) {
+        return json({ error: "Only C.F.R. title and section numbers are accepted.",
+          expected_shape: "{\"title\": 40, \"section\": \"60.4\"}" }, 400, corsHeaders);
+      }
+      cfr.push({ title, section });
+    }
+    const cfrKeys = new Set(cfr.map(i => i.title + ":" + i.section));
+    const cfrWithText = new Set(
+      (Array.isArray(body && body.cfr_with_text) ? body.cfr_with_text : [])
+        .filter(k => typeof k === "string" && cfrKeys.has(k))
+        .slice(0, MAX_TEXT_CITATIONS)
+    );
     if (citations.length > MAX_CITATIONS) {
       return json({ error: "At most " + MAX_CITATIONS + " citations per request." },
         413, corsHeaders);
@@ -345,10 +477,13 @@ export default {
      );
 
     const unique = Array.from(new Set(accepted));
-    const results = await lookupAll(unique, env, withText);
+    const results = unique.length ? await lookupAll(unique, env, withText) : [];
+    const uniqueCfr = Array.from(new Map(cfr.map(i => [i.title + ":" + i.section, i])).values());
+    const statutes = uniqueCfr.length ? await lookupCfr(uniqueCfr, env, cfrWithText) : [];
 
     return json({
       results,
+      statutes,
       note: "Existence and metadata, plus opinion text where requested. " +
             "CourtListener does not report whether a case has been overruled, " +
             "so this endpoint cannot tell you an authority is still good law."

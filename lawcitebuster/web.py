@@ -117,6 +117,61 @@ def citations_needing_text(text: str) -> list[str]:
     return list(wanted)
 
 
+def extract_cfr(text: str) -> list[dict[str, Any]]:
+    """The C.F.R. sections cited, as title and bare section number.
+
+    Like extract_citations, this is the complete list of what would be sent to
+    the lookup service for regulations: a title number and a section number per
+    citation, and nothing else. Paragraph designators are dropped, because
+    eCFR is asked about the section.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    from .providers.prefetched import CFR_SECTION_RE, cfr_base_section
+
+    doc = parse_document(text, name="scan")
+    seen: dict[tuple[int, str], dict[str, Any]] = {}
+    for statute in doc.statutes:
+        if statute.code.replace(".", "").replace(" ", "").upper() != "CFR":
+            continue
+        try:
+            title = int(statute.title)
+        except (TypeError, ValueError):
+            continue
+        section = cfr_base_section(statute.section)
+        if not (1 <= title <= 50) or not CFR_SECTION_RE.match(section):
+            continue
+        seen.setdefault(
+            (title, section),
+            {"title": title, "section": section, "cite": f"{title} C.F.R. § {section}"},
+        )
+    return list(seen.values())
+
+
+def cfr_needing_text(text: str) -> list[str]:
+    """CFR sections a quotation hangs off, keyed "title:section".
+
+    A regulation's full text can run to hundreds of kilobytes, so it is
+    fetched only where a quotation depends on it, the same rule opinions follow.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    from .parse import StatuteCitation
+    from .providers.prefetched import cfr_key
+
+    doc = parse_document(text, name="scan")
+    wanted: dict[str, None] = {}
+    for quote in doc.quotes:
+        target = quote.attributed_to
+        if isinstance(target, StatuteCitation) and \
+                target.code.replace(".", "").replace(" ", "").upper() == "CFR":
+            try:
+                wanted.setdefault(cfr_key(target.title, target.section), None)
+            except (TypeError, ValueError):
+                continue
+    return list(wanted)
+
+
 def extract_citations_json(payload: str) -> str:
     """Return the citations found, and which of them need opinion text."""
     try:
@@ -129,6 +184,8 @@ def extract_citations_json(payload: str) -> str:
             {
                 "citations": extract_citations(text),
                 "need_text": citations_needing_text(text),
+                "cfr": extract_cfr(text),
+                "cfr_need_text": cfr_needing_text(text),
             }
         )
     except Exception as exc:  # noqa: BLE001
@@ -168,6 +225,7 @@ def _build_library(
     lookups: list[dict[str, Any]] | None,
     lookups_comprehensive: bool,
     lookups_source: str | None,
+    statute_lookups: list[dict[str, Any]] | None = None,
 ):
     """Stack whatever the caller has: a pasted corpus, prefetched lookups, both.
 
@@ -190,6 +248,11 @@ def _build_library(
                 source=lookups_source or "lookup service",
             )
         )
+
+    if statute_lookups:
+        from .providers.prefetched import PrefetchedStatuteProvider
+
+        providers.append(PrefetchedStatuteProvider(statute_lookups))
 
     if not providers:
         return None
@@ -234,6 +297,7 @@ def analyze(
     lookups: list[dict[str, Any]] | None = None,
     lookups_comprehensive: bool = False,
     lookups_source: str | None = None,
+    statute_lookups: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Check a document and return a JSON-safe result for the front end.
 
@@ -247,7 +311,7 @@ def analyze(
         raise TypeError("text must be a string")
 
     library = _build_library(
-        corpus_json, lookups, lookups_comprehensive, lookups_source
+        corpus_json, lookups, lookups_comprehensive, lookups_source, statute_lookups
     )
     checks = select(all_checks=all_checks)
     config: dict[str, Any] = {"as_of": as_of or None, "_lookups": {}}
@@ -379,6 +443,7 @@ def analyze_json(payload: str) -> str:
             lookups=request.get("lookups"),
             lookups_comprehensive=bool(request.get("lookups_comprehensive")),
             lookups_source=request.get("lookups_source"),
+            statute_lookups=request.get("statute_lookups"),
         )
     except Exception as exc:  # noqa: BLE001 - the browser needs a message, not a traceback
         return json.dumps({"error": f"{type(exc).__name__}: {exc}"})
