@@ -229,17 +229,21 @@
     });
   }
 
+  /* pdf.js 4.x ships only ES modules (pdf.min.mjs); the old UMD pdf.min.js
+   * path does not exist, so it is loaded with import(). Its worker is
+   * cross-origin, which pdf.js wraps in a blob: worker that CSP allows. */
+  var PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/";
   var pdfjs = null;
   function loadPdf() {
     if (pdfjs) return pdfjs;
-    pdfjs = script("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.js")
-      .then(function () {
-        var lib = window.pdfjsLib;
-        if (!lib) throw new Error("pdf.js did not load");
-        lib.GlobalWorkerOptions.workerSrc =
-          "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.js";
-        return lib;
-      });
+    pdfjs = import(PDFJS + "pdf.min.mjs").then(function (lib) {
+      if (!lib || !lib.getDocument) throw new Error("pdf.js did not load");
+      lib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.mjs";
+      return lib;
+    }).catch(function (err) {
+      pdfjs = null;
+      throw new Error("the PDF reader did not load (" + (err.message || err) + ")");
+    });
     return pdfjs;
   }
 
@@ -293,15 +297,25 @@
     status("Starting up\u2026", { progress: .1 });
 
     var lower = f.name.toLowerCase();
+    // Only a failure to start the runtime may show the stored sample. Any
+    // failure reading or checking the user's own file must say so and show
+    // no results, or a stored report could pass for a check of their brief.
     boot().then(function () {
+      var job;
       if (lower.endsWith(".pdf")) {
-        return readBuf(f).then(pdfToText).then(function (t) { return run(t, f.name, true); });
+        job = readBuf(f).then(pdfToText).then(function (t) { return run(t, f.name, true); });
+      } else if (lower.endsWith(".docx")) {
+        job = readBuf(f).then(function (b) { return runDocx(b, f.name); });
+      } else {
+        job = readText(f).then(function (t) { return run(t, f.name, false); });
       }
-      if (lower.endsWith(".docx")) {
-        return readBuf(f).then(function (b) { return runDocx(b, f.name); });
-      }
-      return readText(f).then(function (t) { return run(t, f.name, false); });
-    }).catch(function (err) {
+      return job.catch(function (err) {
+        state.report = null;
+        el("results").hidden = true;
+        status("Could not check " + f.name + ": " + (err.message || err) +
+               ". Nothing below is from your file.", { error: true });
+      });
+    }, function (err) {
       fallback("Could not start the live checker (" + (err.message || err) + ").");
     });
   }
@@ -310,7 +324,7 @@
     if (!text || !text.replace(/\s/g, "")) {
       status(fromPdf
         ? "No text could be extracted from that PDF. It is almost certainly a " +
-          "scan, which needs OCR first \u2014 and sending it away to be read " +
+          "scan, which needs OCR first, and sending it away to be read " +
           "would defeat the point of this page."
         : "That file appears to be empty.", { error: true });
       return;
@@ -388,7 +402,7 @@
       el("results").hidden = false;
       status(why + " Showing the stored result for the sample brief so you " +
              "can still see the interface. These numbers are real output, " +
-             "computed earlier \u2014 not a check of your file.", { error: true });
+             "computed earlier, not a check of your file.", { error: true });
       el("results").scrollIntoView({ behavior: "smooth", block: "start" });
     }).catch(function () {
       status(why, { error: true });
@@ -414,7 +428,7 @@
     el("verdict").setAttribute("data-v", rep.verdict);
     el("verdict-word").textContent = rep.verdict;
     el("verdict-doc").textContent =
-      rep.document + "  \u2014  " + (rep.stats.case_citations || 0) +
+      rep.document + "  |  " + (rep.stats.case_citations || 0) +
       " case citations, " + (rep.stats.quotations || 0) + " quotations";
 
     var t = el("tallies");
@@ -449,7 +463,7 @@
     // than as something that broke on this run.
     if (lookupWarning) { parts.push(lookupWarning); }
     if (missing.length && !rep.has_library) {
-      parts.push(rep.checks_run.length + " checks ran and are listed below \u2014 " +
+      parts.push(rep.checks_run.length + " checks ran and are listed below: " +
         "reporter validity, series dates, courts, pincites, internal " +
         "consistency and cross-references. These catch fabricated and " +
         "garbled citations with no outside source at all.");
@@ -671,7 +685,7 @@
   function toMarkdown(rep) {
     var out = [
       "# Law-Cite-Buster report: " + rep.document, "",
-      "**Verdict: " + rep.verdict + "** \u2014 " + rep.counts.fail + " failed, " +
+      "**Verdict: " + rep.verdict + "**: " + rep.counts.fail + " failed, " +
         rep.counts.warn + " warnings, " + rep.counts.skip + " unverified, " +
         rep.counts.pass + " passed.", ""
     ];
@@ -685,7 +699,7 @@
       out.push("## " + p[1] + " (" + g.length + ")", "");
       g.forEach(function (f) {
         out.push("- **" + f.subject + "**" + (f.line ? " (line " + f.line + ")" : "") +
-                 " \u2014 " + f.message);
+                 ": " + f.message);
         if (f.suggestion) out.push("  - " + f.suggestion);
       });
       out.push("");
@@ -705,7 +719,7 @@
     ["findings", "matrix", "legend", "tallies", "filters", "sent-list"]
       .forEach(function (id) { el(id).textContent = ""; });
     el("sent-notice").hidden = true;
-    el("verdict-word").textContent = "\u2014";
+    el("verdict-word").textContent = "";
     el("verdict-doc").textContent = "";
     if (state.py) {
       state.py.runPythonAsync(
