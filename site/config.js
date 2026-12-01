@@ -25,7 +25,7 @@ window.LAWCITEBUSTER_CONFIG = {
    *
    *   citationProxy: "https://lawcitebuster-citations.example.workers.dev",
    */
-  citationProxy: null,
+  citationProxy: "https://lawcitebuster-citations.4bgmdy7gjz.workers.dev",
 
   /* Whether a miss from that endpoint is evidence a citation is fabricated.
    *
