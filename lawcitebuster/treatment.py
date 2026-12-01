@@ -1,5 +1,10 @@
 """A curated overlay of known negative treatment.
 
+Not used by any check at present: negative_treatment was removed from the
+suite in November 2026, because without a citator it could only report
+unverified. The data and the overlay are kept so that restoring a check that
+flags these well-known overrulings is a small, deliberate change.
+
 No free source reports whether a case has been overruled.  CourtListener does
 not, the eCFR has nothing to say about case law, and commercial citators are
 the only complete answer.  That left ``negative_treatment`` permanently

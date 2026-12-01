@@ -226,7 +226,6 @@ Format and internal checks need nothing. The rest need a library.
 | authority | `case_name_matches` | a real citation with the wrong case on it |
 | authority | `year_matches`, `court_matches` | wrong parentheticals |
 | authority | `pincite_in_range` | pincites past the end of the opinion |
-| authority | `negative_treatment` | overruled or abrogated authority |
 | quotes | `quote_attributed` | long quotations with no citation |
 | quotes | `quote_supported` | **words that are not in the opinion** |
 | internal | `cross_refs_resolve` | references to sections that do not exist |
@@ -252,10 +251,11 @@ genuine, correctly-cited case looks verified until you read the opinion.
 Three separate failures hide under "the law changed", and they need different
 checks:
 
-**The authority was overruled.** `negative_treatment` reports what the backend
-records, so `Roe v. Wade` comes back flagged as overruled by *Dobbs*. It reports
-`?` when the backend does not track treatment, which includes CourtListener.
-This check does not replace a citator.
+**The authority was overruled.** Not checked. No free source reports whether a
+case is still good law, so there is no check for it rather than one that would
+report unverified on every case. Use a citator: Shepard's, KeyCite or BCite.
+A curated list of 38 overrulings remains in `lawcitebuster/data/treatment.json`
+for anyone who wants to restore a check that flags the well-known ones.
 
 **The provision is no longer the operative citation.** `provision_repealed`
 catches repeal and editorial reclassification, such as the Voting Rights Act

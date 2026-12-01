@@ -44,10 +44,11 @@ Some worked examples, each of which has a test:
 - A court that `courts-db` cannot resolve is `WARN`, not `FAIL`. The database
   has gaps, `N.Y.` as a court is missing, so a miss is as likely to be a
   data gap as an error.
-- `negative_treatment` is `SKIP` unless the source genuinely tracks
-  overruling. No free source does. The curated list in
-  `lawcitebuster/data/treatment.json` can turn a `SKIP` into a `FAIL`; it can
-  never turn one into a `PASS`.
+- There is no `negative_treatment` check. It was removed because no free
+  source tracks overruling, so it could only ever report unverified, plus the
+  38 cases in `lawcitebuster/data/treatment.json`. If you restore it, that
+  list may turn an unverified into a `FAIL` and must never turn one into a
+  `PASS`.
 
 ## Adding a check
 

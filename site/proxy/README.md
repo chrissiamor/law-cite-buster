@@ -101,4 +101,4 @@ Four things, none of them done:
 
 CourtListener does not report subsequent treatment. This endpoint can confirm
 a case exists and that the name matches; it cannot tell you the case is still
-good law. `negative_treatment` stays unverified either way. Use a citator.
+good law, and the site does not claim to. Use a citator.

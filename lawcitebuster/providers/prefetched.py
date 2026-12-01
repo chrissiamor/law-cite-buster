@@ -9,8 +9,8 @@ line, against the same tested code.
 
 What it deliberately does not claim:
 
-* ``tracks_treatment`` is never set, so ``negative_treatment`` stays
-  unverified.  CourtListener does not report overruling, and a provider that
+* ``tracks_treatment`` is never set. There is no check for treatment, and
+  nothing here may imply a case is still good law.  CourtListener does not report overruling, and a provider that
   silently passed that check would be asserting a case is good law on no
   evidence at all.
 * no opinion text is carried, so ``quote_supported`` stays unverified rather

@@ -322,61 +322,6 @@ def check_pincite_in_range(doc: Document, ctx: CheckContext) -> Iterator[Finding
             )
 
 
-def check_negative_treatment(doc: Document, ctx: CheckContext) -> Iterator[Finding]:
-    """Has the authority been overruled, abrogated or superseded?
-
-    This check reports ``SKIP`` unless a provider actually tracks subsequent
-    treatment.  Most free backends do not.  Reporting "no negative treatment"
-    from a source that does not record negative treatment would be a false
-    assurance on exactly the question a lawyer most needs answered, so the
-    absence of data is reported as absence of data.
-    """
-    for cite in doc.cases:
-        result = lookup_case(ctx, cite)
-        if not result.found or not result.authority:
-            continue
-        authority = result.authority
-        tracks = (
-            authority.tracks_treatment
-            or bool(authority.raw.get("tracks_treatment"))
-            or bool(authority.treatment)
-        )
-        if not tracks:
-            yield Finding(
-                check="negative_treatment",
-                outcome=Outcome.SKIP,
-                subject=cite.label,
-                message=(
-                    f"Subsequent treatment not checked: {result.provider} does "
-                    "not report whether this authority is still good law."
-                ),
-                severity=Severity.CRITICAL,
-                location=_loc(cite),
-                suggestion=(
-                    "Run this citation through a citator (Shepard's, KeyCite, "
-                    "Bcite) before relying on it."
-                ),
-            )
-        elif authority.treatment:
-            yield Finding(
-                check="negative_treatment",
-                outcome=Outcome.FAIL,
-                subject=cite.label,
-                message="Negative treatment on record: " + "; ".join(authority.treatment),
-                severity=Severity.CRITICAL,
-                location=_loc(cite),
-                evidence={"treatment": authority.treatment},
-            )
-        else:
-            yield Finding(
-                check="negative_treatment",
-                outcome=Outcome.PASS,
-                subject=cite.label,
-                message=f"No negative treatment recorded in {result.provider}.",
-                location=_loc(cite),
-            )
-
-
 CHECKS: tuple[Check, ...] = (
     Check(
         name="authority_exists",
@@ -412,14 +357,6 @@ CHECKS: tuple[Check, ...] = (
         name="pincite_in_range",
         description="Pincite falls inside the opinion's page range",
         fn=check_pincite_in_range,
-        needs_library=True,
-        group="authority",
-    ),
-    Check(
-        name="negative_treatment",
-        description="Authority has not been overruled or superseded",
-        fn=check_negative_treatment,
-        severity=Severity.CRITICAL,
         needs_library=True,
         group="authority",
     ),

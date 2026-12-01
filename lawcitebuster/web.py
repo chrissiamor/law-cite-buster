@@ -49,7 +49,6 @@ ABBREV: dict[str, str] = {
     "year_matches": "ym",
     "court_matches": "cm",
     "pincite_in_range": "pr",
-    "negative_treatment": "NT",
     "quote_attributed": "qa",
     "quote_supported": "QS",
     "quote_is_current_text": "QV",
