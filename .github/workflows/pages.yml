@@ -57,6 +57,33 @@ jobs:
               print(path, "->", prefix + wheel)
           PY
 
+      - name: version the scripts each page loads
+        # The wheel's name lives in app.js and taskpane.js, so a fresh wheel
+        # is only reached through fresh JavaScript. Versioning the script
+        # tags means fresh HTML pulls fresh JS pulls the fresh wheel, and a
+        # visitor still inside the cache window stays consistently on the
+        # old build instead of mixing one build's JS with another's Python.
+        run: |
+          python - <<'PY'
+          import os, pathlib, re
+          v = os.environ["GITHUB_SHA"][:7]
+          targets = {
+              "site/index.html": ["config.js", "app.js"],
+              "site/addin/taskpane.html": ["taskpane.js", "pane.css"],
+          }
+          for path, assets in targets.items():
+              p = pathlib.Path(path)
+              s = p.read_text()
+              for a in assets:
+                  attr = "href" if a.endswith(".css") else "src"
+                  pattern = f'{attr}="{re.escape(a)}"'
+                  if not re.search(pattern, s):
+                      raise SystemExit(f"{path}: no {attr}=\"{a}\" to version")
+                  s = re.sub(pattern, f'{attr}="{a}?v={v}"', s)
+              p.write_text(s)
+              print(path, "->", ", ".join(f"{a}?v={v}" for a in assets))
+          PY
+
       - name: check the add-in manifest is configured
         run: |
           python - <<'PY'
