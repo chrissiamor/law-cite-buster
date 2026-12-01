@@ -167,7 +167,7 @@
         // The site serves a real wheel, built in CI from this repo, so the
         // package is installed the ordinary way rather than written into
         // Pyodide's filesystem by hand.
-        return py.loadPackage("micropip")
+        return py.loadPackage(["micropip", "pyyaml"])  // pyyaml: the vendored CiteURL reads its citation templates with it
           .then(function () {
             return py.runPythonAsync(
               "import micropip\n" +

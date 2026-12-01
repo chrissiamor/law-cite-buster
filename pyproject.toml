@@ -65,12 +65,20 @@ all = [
 lawcitebuster = "lawcitebuster.cli:main"
 
 [tool.setuptools]
-packages = ["lawcitebuster", "lawcitebuster.checks", "lawcitebuster.providers"]
+packages = [
+  "lawcitebuster",
+  "lawcitebuster.checks",
+  "lawcitebuster.providers",
+  "lawcitebuster._vendor",
+  "lawcitebuster._vendor.citeurl",
+]
 
 # The curated negative-treatment list is data, not code, and must ship inside
 # the wheel so the browser build gets it too.
 [tool.setuptools.package-data]
 lawcitebuster = ["data/*.json"]
+# CiteURL's citation templates and its licence travel with the vendored copy.
+"lawcitebuster._vendor.citeurl" = ["templates/*.yaml", "LICENSE.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
