@@ -30,6 +30,13 @@ jobs:
         run: |
           pip install build
           rm -f site/vendor/*.whl
+          # A different filename on every build. GitHub Pages caches files for
+          # ten minutes, so a wheel that keeps one name across deploys leaves
+          # returning visitors running the previous build's Python under the
+          # new build's JavaScript. The commit becomes a PEP 440 local version,
+          # 0.7.0+g1a2b3c4, which changes the filename and nothing else.
+          sed -i -E "s/^version = \"([^\"+]+)\"/version = \"\1+g${GITHUB_SHA::7}\"/" pyproject.toml
+          grep -E '^version = ' pyproject.toml
           python -m build --wheel --outdir site/vendor
           ls -la site/vendor
 
