@@ -38,7 +38,7 @@ const MAX_CFR = 25;
 const ECFR = "https://www.ecfr.gov/api/versioner/v1";
 const ECFR_TITLES_SECONDS = 60 * 60 * 6;
 const CACHE_SECONDS = 60 * 60 * 24 * 7;
-const RATE_LIMIT_PER_MINUTE = 30;
+const RATE_LIMIT_PER_MINUTE = 60;
 
 /* Opinion text, returned only for citations the caller says carry a
  * quotation. Quote verification is the most valuable check in the suite and
@@ -340,24 +340,164 @@ async function lookupCfr(items, env, withTextKeys) {
   return out;
 }
 
+/* Page ranges from the Harvard Caselaw Access Project (CAP).
+ *
+ * CAP publishes, for every volume of published US case law through about
+ * 2020, one small file listing each case's first and last page. One download
+ * answers every citation in that volume, it needs no account, and it does
+ * not count against CourtListener's small daily allowance. Requests carry
+ * only a reporter and volume number. Each volume is reduced to a first-page
+ * to last-page map and kept, so it is fetched once. */
+const CAP = "https://static.case.law";
+const MAX_CAP_FETCHES = 10;
+const CAP_SECONDS = 60 * 60 * 24 * 30;
+
+function pageKey(citation) {
+  return "pg:" + citation.replace(/[.' ]/g, "").toLowerCase();
+}
+
+async function capReporterSlugs(env) {
+  if (env.CITE_KV) {
+    const hit = await env.CITE_KV.get("cap:reporters", { type: "json" });
+    if (hit) return hit;
+  }
+  let list;
+  try {
+    const r = await fetch(CAP + "/ReportersMetadata.json");
+    if (!r.ok) return null;
+    list = await r.json();
+  } catch (e) {
+    return null;
+  }
+  const slugs = {};
+  for (const rep of (Array.isArray(list) ? list : [])) {
+    if (rep && rep.slug && rep.short_name) {
+      const k = normalizeCite(rep.short_name);
+      if (!slugs[k]) slugs[k] = rep.slug;
+    }
+  }
+  if (env.CITE_KV) {
+    await env.CITE_KV.put("cap:reporters", JSON.stringify(slugs), { expirationTtl: CAP_SECONDS });
+  }
+  return slugs;
+}
+
+/* {first page: last page} for one volume, {} when CAP has no such volume,
+ * or null when it could not be asked (budget spent or network error). */
+async function capVolume(slug, volume, env, budget) {
+  const key = "cap:v:" + slug + ":" + volume;
+  if (env.CITE_KV) {
+    const hit = await env.CITE_KV.get(key, { type: "json" });
+    if (hit) return hit;
+  }
+  if (budget.cap <= 0) return null;
+  budget.cap -= 1;
+  let cases;
+  try {
+    const r = await fetch(CAP + "/" + encodeURIComponent(slug) + "/" + volume + "/CasesMetadata.json");
+    if (r.status === 404 || r.status === 403) {
+      cases = [];
+    } else if (!r.ok) {
+      return null;
+    } else {
+      cases = await r.json();
+    }
+  } catch (e) {
+    return null;
+  }
+  const map = {};
+  for (const c of (Array.isArray(cases) ? cases : [])) {
+    const first = parseInt(c && c.first_page, 10);
+    const last = parseInt(c && c.last_page, 10);
+    if (Number.isInteger(first) && Number.isInteger(last) && last >= first && !(first in map)) {
+      map[first] = last;
+    }
+  }
+  if (env.CITE_KV) {
+    await env.CITE_KV.put(key, JSON.stringify(map), { expirationTtl: CAP_SECONDS });
+  }
+  return map;
+}
+
+/* Fill in first_page/last_page for found citations that need them:
+ * remembered answer, then CAP, then the opinion's own page markers on
+ * CourtListener, within budget. What is left is marked deferred, never
+ * guessed. */
+async function addPages(results, withPages, env, budget, clusterIds) {
+  let slugs;
+  for (const result of results) {
+    if (result.status !== "found" || !withPages.has(result.citation) || result.pages_checked) continue;
+    const pk = pageKey(result.citation);
+    if (env.CITE_KV) {
+      const hit = await env.CITE_KV.get(pk, { type: "json" });
+      if (hit) {
+        Object.assign(result, hit, { pages_checked: true });
+        delete result.deferred;
+        continue;
+      }
+    }
+    let pages = null;
+    const m = /^(\d+) (.+) (\d+)$/.exec(result.citation);
+    if (m) {
+      if (slugs === undefined) slugs = await capReporterSlugs(env);
+      const slug = slugs && slugs[normalizeCite(m[2])];
+      if (slug) {
+        const map = await capVolume(slug, parseInt(m[1], 10), env, budget);
+        const first = parseInt(m[3], 10);
+        if (map && map[first]) {
+          pages = { first_page: first, last_page: map[first], pages_source: "Caselaw Access Project" };
+        } else if (map === null) {
+          result.deferred = true;
+          continue;
+        }
+      }
+    }
+    if (!pages) {
+      const id = clusterIds.get(result.citation) || result.cluster_id;
+      if (id && budget.opinions > 0) {
+        budget.opinions -= 1;
+        const records = await fetchOpinions(id, env, false);
+        if (records) {
+          const first = m ? parseInt(m[3], 10) : null;
+          pages = { first_page: first, last_page: lastPageFrom(records, first),
+                    pages_source: "CourtListener" };
+        }
+      }
+    }
+    if (pages) {
+      Object.assign(result, pages, { pages_checked: true });
+      delete result.deferred;
+      if (env.CITE_KV) {
+        await env.CITE_KV.put(pk, JSON.stringify(pages), { expirationTtl: CAP_SECONDS });
+      }
+    } else {
+      result.deferred = true;
+    }
+  }
+}
+
 async function lookupAll(citations, env, withText, withPages) {
   const results = [];
   const misses = [];
-  let fetchesLeft = MAX_OPINION_FETCHES;
+  const budget = { opinions: MAX_OPINION_FETCHES, cap: MAX_CAP_FETCHES };
+  const clusterIds = new Map();
 
   for (const citation of citations) {
     if (env.CITE_KV) {
       const hit = await env.CITE_KV.get(cacheKey(citation), { type: "json" });
-      // A cached answer that lacks something this request needs is refetched.
-      if (hit && (!withText.has(citation) || hit.text) &&
-          (!withPages.has(citation) || hit.pages_checked)) {
+      // A cached answer that lacks text this request needs is refetched.
+      // Page ranges are kept separately and added below.
+      if (hit && (!withText.has(citation) || hit.text)) {
         results.push(Object.assign({ cached: true }, hit));
         continue;
       }
     }
     misses.push(citation);
   }
-  if (!misses.length) return results;
+  if (!misses.length) {
+    await addPages(results, withPages, env, budget, clusterIds);
+    return results;
+  }
   misses.sort((a, b) => (withText.has(b) ? 1 : 0) - (withText.has(a) ? 1 : 0));
 
   const headers = Object.assign(
@@ -454,6 +594,7 @@ async function lookupAll(citations, env, withText, withPages) {
           case_name: c.case_name || c.case_name_full || null,
           court,
           date_filed: c.date_filed || null,
+          cluster_id: c.id || null,
           url: c.absolute_url
             ? (c.absolute_url.startsWith("/")
                 ? "https://www.courtlistener.com" + c.absolute_url
@@ -462,14 +603,15 @@ async function lookupAll(citations, env, withText, withPages) {
         };
         const wantText = withText.has(citation);
         const wantPages = withPages.has(citation);
-        if ((wantText || wantPages) && fetchesLeft <= 0) {
+        clusterIds.set(citation, c.id);
+        if (wantText && budget.opinions <= 0) {
           result.deferred = true;
-        } else if (wantText || wantPages) {
-          fetchesLeft -= 1;
-          // One request serves both: the same records carry the text and the
-          // page markers.
-          const records = await fetchOpinions(c.id, env, wantText);
-          if (records && wantText) {
+        } else if (wantText) {
+          budget.opinions -= 1;
+          // The same records carry the page markers, so a quote's opinion
+          // also answers its pincite for free.
+          const records = await fetchOpinions(c.id, env, true);
+          if (records) {
             const body = opinionTextFrom(records);
             if (body) {
               result.text = body.text;
@@ -481,6 +623,7 @@ async function lookupAll(citations, env, withText, withPages) {
             const first = firstPageFrom(c, citation);
             result.first_page = first;
             result.last_page = lastPageFrom(records, first);
+            result.pages_source = "CourtListener";
             result.pages_checked = true;
           }
         }
@@ -489,8 +632,10 @@ async function lookupAll(citations, env, withText, withPages) {
       }
     }
 
-    if (env.CITE_KV && result.status !== "unavailable") {
-      const { cached, ...storable } = result;
+    if (env.CITE_KV && result.status !== "unavailable" && !result.deferred) {
+      // Page ranges live under their own key (see addPages).
+      const { cached, deferred, first_page, last_page, pages_checked, pages_source,
+              ...storable } = result;
       await env.CITE_KV.put(cacheKey(citation), JSON.stringify(storable), {
         expirationTtl: CACHE_SECONDS
       });
@@ -498,6 +643,7 @@ async function lookupAll(citations, env, withText, withPages) {
     results.push(result);
   }
 
+  await addPages(results, withPages, env, budget, clusterIds);
   return results;
 }
 

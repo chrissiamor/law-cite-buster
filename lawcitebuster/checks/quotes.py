@@ -19,9 +19,10 @@ from ..textutil import best_window_ratio, normalize_for_quote_search, quote_frag
 from .authority import lookup_case, lookup_statute
 
 _DEFERRED = (
-    "CourtListener's free account allows only a few opinion downloads a "
-    "minute, so this one was not fetched on this run. Running the "
-    "check again picks up more, since earlier ones are remembered."
+    "the lookup service fetches opinions a few at a time to stay within "
+    "its sources' limits, and this one was still waiting when the run "
+    "ended. Running the check again picks it up, since earlier answers "
+    "are remembered."
 )
 
 

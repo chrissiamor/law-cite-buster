@@ -106,6 +106,8 @@ class PrefetchedProvider:
                     url=entry.get("url"),
                     source=self.source,
                     deferred=bool(entry.get("deferred")),
+                    pages_source=(entry.get("pages_source")
+                                  if isinstance(entry.get("pages_source"), str) else None),
                     text=text if isinstance(text, str) and text.strip() else None,
                     text_is_complete=complete,
                     # Treatment is never populated here: no free case-law

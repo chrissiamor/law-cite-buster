@@ -493,3 +493,30 @@ def test_unverified_findings_carry_line_numbers():
     exists = [f for f in skips if f["check"] == "authority_exists"]
     assert exists[0]["line"] == 3
     assert "did not run" in exists[0]["message"]
+
+
+def test_pincite_names_where_the_page_range_came_from():
+    import json
+    from lawcitebuster import web
+
+    text = "Smith v. Jones, 500 F.3d 31, 35 (9th Cir. 2007).\n"
+    lk = [{"citation": "500 F.3d 31", "status": "found", "case_name": "Smith v. Jones",
+           "first_page": 31, "last_page": 40, "pages_checked": True,
+           "pages_source": "Caselaw Access Project"}]
+    rep = json.loads(web.analyze_json(json.dumps({"text": text, "name": "t", "lookups": lk})))
+    pin = [f for f in rep["findings"] if f["check"] == "pincite_in_range"][0]
+    assert pin["outcome"] == "pass"
+    assert "Caselaw Access Project" in pin["message"]
+
+
+def test_deferred_pincite_is_unverified_with_a_reason():
+    import json
+    from lawcitebuster import web
+
+    text = "Smith v. Jones, 500 F.3d 31, 35 (9th Cir. 2007).\n"
+    lk = [{"citation": "500 F.3d 31", "status": "found", "case_name": "Smith v. Jones",
+           "deferred": True}]
+    rep = json.loads(web.analyze_json(json.dumps({"text": text, "name": "t", "lookups": lk})))
+    pin = [f for f in rep["findings"] if f["check"] == "pincite_in_range"][0]
+    assert pin["outcome"] == "skip"
+    assert "not checked yet" in pin["message"]

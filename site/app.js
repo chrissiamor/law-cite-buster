@@ -88,6 +88,55 @@
       })();
     });
   }
+  /* The lookup service fills in page ranges and opinion text a slice at a
+   * time (each volume or opinion is downloaded once and then remembered),
+   * and marks the rest "deferred". Ask again for those until none are left
+   * or a round makes no progress. Each round is cheap: the cases' existence
+   * is already remembered, so CourtListener's per-minute limit is not used. */
+  var MAX_ROUNDS = 8;
+  function followUp(url, results, needText, needPages) {
+    var byCite = {};
+    results.forEach(function (r) { if (r && r.citation) byCite[r.citation] = r; });
+    var round = 0;
+    function pending() {
+      return Object.keys(byCite).filter(function (c) { return byCite[c].deferred; });
+    }
+    function step(before) {
+      var left = pending();
+      if (!left.length || round >= MAX_ROUNDS || left.length >= before) {
+        return Promise.resolve(Object.keys(byCite).map(function (c) { return byCite[c]; }));
+      }
+      round += 1;
+      var total = Object.keys(byCite).length;
+      status("Checking page numbers and quotations: " + (total - left.length) +
+             " of " + total + " done\u2026", { progress: .95 });
+      var chunks = [];
+      for (var i = 0; i < left.length; i += BATCH) chunks.push(left.slice(i, i + BATCH));
+      var chain = Promise.resolve();
+      chunks.forEach(function (chunk) {
+        chain = chain.then(function () {
+          var inChunk = {};
+          chunk.forEach(function (c) { inChunk[c] = true; });
+          return postLookup(url, {
+            citations: chunk,
+            with_text: needText.filter(function (c) { return inChunk[c]; }),
+            with_pages: needPages.filter(function (c) { return inChunk[c]; }),
+            cfr: [], cfr_with_text: []
+          }).then(function (body) {
+            ((body && body.results) || []).forEach(function (r) {
+              if (r && r.citation && r.status === "found") byCite[r.citation] = r;
+            });
+            if (body && body.retry_after) {
+              return sleep(Math.min(body.retry_after, 70), "Waiting on CourtListener.");
+            }
+          }, function () { /* keep what we have; the rest stays unverified */ });
+        });
+      });
+      return chain.then(function () { return step(left.length); });
+    }
+    return step(Infinity);
+  }
+
   function lookupInBatches(url, citations, needText, needPages, cfr, cfrNeedText) {
     var batches = [];
     for (var i = 0; i < citations.length; i += BATCH) {
@@ -132,6 +181,9 @@
       });
     });
     return chain.then(function () {
+      return followUp(url, results, needText, needPages);
+    }).then(function (merged) {
+      results = merged;
       if (failed && !results.length && !statutes) throw lastError;
       if (failed) {
         lookupWarning = failed + " of " + citations.length + " citations could not " +
