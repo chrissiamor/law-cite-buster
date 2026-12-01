@@ -23,8 +23,10 @@
  * token server-side so it is not exposed to the browser.
  */
 
-const CITATION_RE = /^\d{1,4} [A-Z][A-Za-z.' ]{0,18}(?:2d|3d|4th)? \d{1,5}$/;
+const CITATION_RE = /^\d{1,4} [A-Z][A-Za-z.' ]{0,18}(?:2d|3d|[4-9]th)? \d{1,5}$/;
 
+/* CourtListener looks up at most 60 valid citations a minute per account,
+ * so the browser sends a long brief in batches of this size. */
 const MAX_CITATIONS = 60;
 const MAX_BODY_BYTES = 8192;
 
@@ -359,10 +361,23 @@ async function lookupAll(citations, env, withText, withPages) {
   }
 
   if (!response.ok) {
+    if (response.status === 429) {
+      let wait = 60;
+      try {
+        const b = await response.json();
+        const until = b && b.wait_until ? Date.parse(b.wait_until) : NaN;
+        if (!isNaN(until)) wait = Math.ceil((until - Date.now()) / 1000);
+      } catch (e) { /* keep the default */ }
+      const header = parseInt(response.headers.get("Retry-After") || "", 10);
+      if (!isNaN(header)) wait = header;
+      results.rateLimited = Math.min(Math.max(wait, 5), 120);
+    }
     const detail = response.status === 429
-      ? "rate limited upstream"
-      : "upstream HTTP " + response.status;
-    return results.concat(misses.map(c => ({ citation: c, status: "unavailable", detail })));
+      ? "CourtListener's per-minute limit was reached"
+      : "CourtListener returned HTTP " + response.status;
+    const out = results.concat(misses.map(c => ({ citation: c, status: "unavailable", detail })));
+    out.rateLimited = results.rateLimited;
+    return out;
   }
 
   let payload;
@@ -389,9 +404,26 @@ async function lookupAll(citations, env, withText, withPages) {
     const entry = byCite.get(normalizeCite(citation));
     let result;
 
+    // CourtListener answers each citation with its own status. Only 404 means
+    // it read a valid citation and has no case there. 400 is a reporter it
+    // does not know, 429 is past its per-request cap, and a citation missing
+    // from the reply was not read as a case citation at all (a statute, say).
+    // None of those says the case does not exist, so none may report it fake.
+    const code = entry ? Number(entry.status) : NaN;
     if (!entry) {
-      // The endpoint read the text and found nothing at this citation.
+      result = { citation, status: "unavailable",
+        detail: "CourtListener did not read this as a case citation" };
+    } else if (code === 400) {
+      result = { citation, status: "unavailable",
+        detail: "CourtListener does not recognize this reporter" };
+    } else if (code === 429) {
+      result = { citation, status: "unavailable",
+        detail: "over CourtListener's per-request limit" };
+    } else if (code === 404) {
       result = { citation, status: "not_found", detail: "CourtListener has no case at this citation" };
+    } else if (code !== 200 && code !== 300) {
+      result = { citation, status: "unavailable",
+        detail: "CourtListener returned status " + entry.status };
     } else {
       const clusters = entry.clusters || [];
       if (clusters.length) {
@@ -525,13 +557,14 @@ export default {
         rejected.push(typeof item === "string" ? item.slice(0, 24) : typeof item);
       }
     }
-    if (rejected.length) {
-      return json({
-        error: "Only citation strings are accepted by this endpoint.",
-        rejected_count: rejected.length,
-        expected_shape: "<volume> <Reporter> <page>, e.g. 410 U.S. 113"
-      }, 400, corsHeaders);
-    }
+    // Anything not citation-shaped is dropped here and never sent upstream.
+    // It is answered as unavailable rather than failing the whole request,
+    // so one odd reporter cannot leave every other citation unchecked.
+    const refused = citations
+      .filter(item => typeof item === "string" && item.length <= 48 &&
+                      !CITATION_RE.test(item.trim()))
+      .map(item => ({ citation: item.trim(), status: "unavailable",
+                      detail: "not in a form the lookup service accepts" }));
 
     if (await rateLimited(env, request)) {
       return json({ error: "Too many requests. Try again in a minute." }, 429, corsHeaders);
@@ -561,12 +594,14 @@ export default {
 
     const unique = Array.from(new Set(accepted));
     const results = unique.length ? await lookupAll(unique, env, withText, withPages) : [];
+    const retryAfter = results.rateLimited || 0;
     const uniqueCfr = Array.from(new Map(cfr.map(i => [i.title + ":" + i.section, i])).values());
     const statutes = uniqueCfr.length ? await lookupCfr(uniqueCfr, env, cfrWithText) : [];
 
     return json({
-      results,
+      results: results.concat(refused),
       statutes,
+      retry_after: retryAfter || undefined,
       note: "Existence and metadata, plus opinion text where requested. " +
             "CourtListener does not report whether a case has been overruled, " +
             "so this endpoint cannot tell you an authority is still good law."
