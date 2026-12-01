@@ -37,6 +37,7 @@
 
   var CONFIG = (typeof window !== "undefined" && window.LAWCITEBUSTER_CONFIG) || {};
   var lookupWarning = null;
+  var lookupError = null;
 
   function proxyUrl() {
     var url = CONFIG.citationProxy;
@@ -187,6 +188,7 @@
       .catch(function (err) {
         state.sentCitations = null;
         lookupWarning = lookupFailureMessage(err);
+        lookupError = (err && err.message) ? err.message : String(err);
         return null;
       });
   }
@@ -397,6 +399,7 @@
     }
     status("Checking " + text.length.toLocaleString() + " characters\u2026", { progress: .9 });
     lookupWarning = null;
+    lookupError = null;
     var py = state.py;
     return maybeLookup(text).then(function (answers) {
       var req = JSON.stringify({
@@ -405,6 +408,7 @@
         corpus_json: state.corpusJson,
         lookups: answers && answers.results,
         statute_lookups: answers && answers.statutes,
+        lookup_error: lookupError,
         // Only a comprehensive source may call a citation fake. An operator
         // pointing this at a partial corpus must say so in config.js, or a
         // missing case would be reported as invented.

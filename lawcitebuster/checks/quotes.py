@@ -18,6 +18,12 @@ from ..providers import LookupStatus
 from ..textutil import best_window_ratio, normalize_for_quote_search, quote_fragments, snippet
 from .authority import lookup_case, lookup_statute
 
+_DEFERRED = (
+    "CourtListener's free account allows only a few opinion downloads a "
+    "minute, so this one was not fetched on this run. Running the "
+    "check again picks up more, since earlier ones are remembered."
+)
+
 
 def _matches_a_superseded_version(
     authority, fragments: list[str], floor: float
@@ -108,6 +114,8 @@ def check_quote_supported(doc: Document, ctx: CheckContext) -> Iterator[Finding]
                 outcome=Outcome.SKIP,
                 subject=quote.label,
                 message=(
+                    "Quotation not checked yet: " + _DEFERRED
+                    if authority.deferred else
                     f"Cannot check the quotation: {result.provider} returned no "
                     f"text for {target.label}."
                 ),

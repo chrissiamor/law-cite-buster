@@ -241,7 +241,13 @@ class _NoLookup:
 
     name = ""
     comprehensive = False
-    detail = "the citation lookup did not run for this brief"
+
+    def __init__(self, error: str | None = None) -> None:
+        reason = " ".join(str(error).split())[:200] if error else ""
+        self.detail = (
+            f"the citation lookup failed ({reason})" if reason
+            else "the citation lookup did not run for this brief"
+        )
 
     def lookup_case(self, volume, reporter, page):
         from .providers import LookupResult
@@ -332,6 +338,7 @@ def analyze(
     lookups_comprehensive: bool = False,
     lookups_source: str | None = None,
     statute_lookups: list[dict[str, Any]] | None = None,
+    lookup_error: str | None = None,
 ) -> dict[str, Any]:
     """Check a document and return a JSON-safe result for the front end.
 
@@ -355,7 +362,7 @@ def analyze(
         # unverified on its own line, which is what the reader needs.
         from .providers import Library
 
-        library = Library([_NoLookup()])
+        library = Library([_NoLookup(lookup_error)])
     checks = select(all_checks=all_checks)
     config: dict[str, Any] = {"as_of": as_of or None, "_lookups": {}}
 
@@ -491,6 +498,7 @@ def analyze_json(payload: str) -> str:
             lookups_comprehensive=bool(request.get("lookups_comprehensive")),
             lookups_source=request.get("lookups_source"),
             statute_lookups=request.get("statute_lookups"),
+            lookup_error=request.get("lookup_error"),
         )
     except Exception as exc:  # noqa: BLE001 - the browser needs a message, not a traceback
         return json.dumps({"error": f"{type(exc).__name__}: {exc}"})
