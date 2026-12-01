@@ -244,10 +244,15 @@ class _NoLookup:
 
     def __init__(self, error: str | None = None) -> None:
         reason = " ".join(str(error).split())[:200] if error else ""
-        self.detail = (
-            f"the citation lookup failed ({reason})" if reason
-            else "the citation lookup did not run for this brief"
-        )
+        if reason == "off":
+            self.detail = (
+                "the case lookup was switched off. Tick \u201cCheck whether "
+                "each case exists\u201d under the upload box and run it again"
+            )
+        elif reason:
+            self.detail = f"the citation lookup failed ({reason})"
+        else:
+            self.detail = "the citation lookup did not run for this brief"
 
     def lookup_case(self, volume, reporter, page):
         from .providers import LookupResult
