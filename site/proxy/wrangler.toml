@@ -27,10 +27,14 @@ compatibility_date = "2026-01-01"
 # front end hosted elsewhere cannot use your token. Scheme and host, no path.
 ALLOWED_ORIGIN = "https://chrissiamor.github.io"
 
-# [[kv_namespaces]]
-# binding = "CITE_KV"
-# id = "paste-the-printed-id-here"
+# Conclusive lookup answers, so a repeat run does not re-ask CourtListener
+# for citations it has already resolved. Without this the free tier throttles
+# on about the fifth citation of every run.
+[[kv_namespaces]]
+binding = "CITE_KV"
+id = "8d99ff7d012d4074bdbbaff81113ca9c"
 
-# [[kv_namespaces]]
-# binding = "RATE_KV"
-# id = "paste-the-printed-id-here"
+# Per-IP request counting.
+[[kv_namespaces]]
+binding = "RATE_KV"
+id = "cf42ab6f11484763908a27e83e94febf"
