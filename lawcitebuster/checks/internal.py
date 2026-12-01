@@ -35,15 +35,23 @@ def check_cross_refs_resolve(doc: Document, ctx: CheckContext) -> Iterator[Findi
         labels = doc.anchor_labels(kind)
         refs = [r for r in doc.cross_refs if r.kind == kind]
         if not labels:
+            lines = sorted({r.line for r in refs if r.line})
+            where = ""
+            if lines:
+                shown = ", ".join(str(n) for n in lines[:12])
+                more = f" and {len(lines) - 12} more" if len(lines) > 12 else ""
+                where = f" on line{'s' if len(lines) > 1 else ''} {shown}{more}"
             yield Finding(
                 check="cross_refs_resolve",
                 outcome=Outcome.SKIP,
                 subject=f"{kind} references",
                 message=(
-                    f"{len(refs)} {kind} reference(s) found, but the document "
-                    f"has no labeled {kind} headings to resolve them against."
+                    f"{len(refs)} {kind} reference(s) found{where}, but the "
+                    f"document has no labeled {kind} headings to resolve them "
+                    "against."
                 ),
                 severity=Severity.MINOR,
+                location=Location(line=lines[0]) if lines else None,
             )
             continue
 

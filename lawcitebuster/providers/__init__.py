@@ -280,7 +280,9 @@ class Library:
                     return result
                 negative = negative or result
             else:
-                unavailable.append(f"{provider.name}: {result.detail}")
+                unavailable.append(
+                    f"{provider.name}: {result.detail}" if provider.name else result.detail
+                )
 
         # No provider found it and none that denied it was comprehensive.
         if negative is not None and not self.comprehensive:

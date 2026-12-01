@@ -478,3 +478,18 @@ def test_code_citations_are_not_read_as_cases():
     rep = json.loads(web.analyze_json(json.dumps({"text": text, "name": "t"})))
     assert not [f for f in rep["findings"]
                 if f["check"] == "reporter_known" and "U.S.C" in f["subject"]]
+
+
+def test_unverified_findings_carry_line_numbers():
+    """With no lookup, each citation is unverified on its own line, not as a
+    single whole-document row the reader cannot locate."""
+    text = ("Intro.\n\nRoe v. Wade, 410 U.S. 113, 153 (1973).\n"
+            "See Section 9, supra.\n")
+    result = web.analyze(text)
+    skips = [f for f in result["findings"] if f["outcome"] == "skip"]
+    assert skips
+    assert all(f["line"] for f in skips), skips
+    assert not [f for f in skips if f["subject"] == "<document>"]
+    exists = [f for f in skips if f["check"] == "authority_exists"]
+    assert exists[0]["line"] == 3
+    assert "did not run" in exists[0]["message"]

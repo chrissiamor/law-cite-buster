@@ -236,6 +236,24 @@ def _library_from_json(corpus_json: str | None):
     return Library([provider]) if provider.size else None
 
 
+class _NoLookup:
+    """Stands in when no lookup ran: every answer is "not looked up"."""
+
+    name = ""
+    comprehensive = False
+    detail = "the citation lookup did not run for this brief"
+
+    def lookup_case(self, volume, reporter, page):
+        from .providers import LookupResult
+
+        return LookupResult.unavailable(self.detail, provider=self.name)
+
+    def lookup_statute(self, code, title, section):
+        from .providers import LookupResult
+
+        return LookupResult.unavailable(self.detail, provider=self.name)
+
+
 def _build_library(
     corpus_json: str | None,
     lookups: list[dict[str, Any]] | None,
@@ -329,13 +347,22 @@ def analyze(
     library = _build_library(
         corpus_json, lookups, lookups_comprehensive, lookups_source, statute_lookups
     )
+    has_library = library is not None
+    if library is None:
+        # With no lookup at all, the library checks would each report once
+        # for the whole document, with no line. Running them against a
+        # source that answers "not looked up" instead marks each citation
+        # unverified on its own line, which is what the reader needs.
+        from .providers import Library
+
+        library = Library([_NoLookup()])
     checks = select(all_checks=all_checks)
     config: dict[str, Any] = {"as_of": as_of or None, "_lookups": {}}
 
     doc = parse_document(text, name=name)
     report = LawCiteBuster(checks, library=library, config=config).bust(doc, name=name)
 
-    if library is not None:
+    if has_library:
         report.stats["library"] = ",".join(library.names)
         report.stats["library_calls"] = library.calls
 
@@ -364,6 +391,10 @@ def analyze(
         )
 
     ran = [c for c in report.checks_run]
+    if not has_library:
+        # They ran against "not looked up", which is not running them.
+        offline = {c.name for c in checks if c.needs_library}
+        ran = [c for c in ran if c not in offline]
     not_run = sorted(set(c.name for c in checks) - set(ran))
 
     return {
@@ -372,7 +403,7 @@ def analyze(
         "verdict_strict": report.verdict(strict=True),
         "counts": report.counts,
         "stats": report.stats,
-        "has_library": library is not None,
+        "has_library": has_library,
         "checks_run": ran,
         "checks_not_run": not_run,
         "library_checks": list(LIBRARY_CHECKS),
