@@ -174,9 +174,9 @@ Two things to know before enabling it:
    label and the post-run panel are written to make that distinction clear,
    and the control is off by default so the choice is always the visitor's.
 
-Even with it on, `negative_treatment` stays unverified, CourtListener does
-not report overruling, and the merged result says so rather than implying a
-case is still good law.
+Even with it on, nothing here says whether a case is still good law.
+CourtListener does not report overruling, so there is no check for it, and the
+page's footer says it is not a citator.
 
 ## How the lookup merge works
 

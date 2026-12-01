@@ -105,7 +105,6 @@ def _abbrev(check: str) -> str:
         "year_matches": "ym",
         "court_matches": "cm",
         "pincite_in_range": "pr",
-        "negative_treatment": "NT",
         "quote_attributed": "qa",
         "quote_supported": "QS",
         "cross_refs_resolve": "xr",

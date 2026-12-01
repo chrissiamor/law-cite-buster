@@ -181,25 +181,6 @@ def test_pincite_inside_the_opinion_passes():
     assert_has(r, "pincite_in_range", Outcome.PASS)
 
 
-def test_overruled_authority_fails():
-    r = run("Roe v. Wade, 410 U.S. 113 (1973).", corpus=LIBRARY)
-    assert_has(r, "negative_treatment", Outcome.FAIL)
-
-
-def test_treatment_is_unverified_when_the_source_does_not_track_it(tmp_path):
-    """No negative treatment data must not be reported as good law."""
-    import json
-
-    (tmp_path / "lib.json").write_text(
-        json.dumps(
-            [{"cite": "1 U.S. 1", "case_name": "A v. B", "comprehensive": False}]
-        )
-    )
-    (tmp_path / "_library.json").write_text(json.dumps({"comprehensive": True}))
-    r = run("A v. B, 1 U.S. 1 (1800).", corpus=str(tmp_path))
-    assert outcomes(r, "negative_treatment") == [Outcome.SKIP]
-
-
 # --- quotations ----------------------------------------------------------
 
 
@@ -476,3 +457,12 @@ def test_a_quote_attaches_to_the_citation_in_its_own_clause():
     (q,) = [x for x in doc.quotes if "sixty days" in x.text]
     assert q.attributed_to is not None
     assert "8888" in q.attributed_to.label
+
+
+def test_negative_treatment_is_not_run():
+    """Removed on purpose: no free source can say a case is still good law,
+    and the page says it is not a citator. Re-adding it should be deliberate."""
+    from lawcitebuster.checks import BY_NAME
+    assert "negative_treatment" not in BY_NAME
+    r = run("Roe v. Wade, 410 U.S. 113 (1973).", corpus=LIBRARY)
+    assert not [f for f in r.findings if f.check == "negative_treatment"]

@@ -253,7 +253,6 @@ def test_lookups_never_imply_a_case_is_good_law():
         lookups_comprehensive=True,
     )
     outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
-    assert outcomes["negative_treatment"] == "skip"
 
 
 def test_lookups_never_imply_a_quote_was_checked():
@@ -336,36 +335,6 @@ def test_corpus_and_lookups_stack_with_corpus_winning():
 
 
 # --- treatment overlay and opinion text ----------------------------------
-
-
-def test_curated_treatment_catches_a_major_overruling():
-    """Chevron must not sail through just because the source lacks treatment."""
-    result = web.analyze(
-        "The agency urges deference under Chevron U.S.A. Inc. v. Natural "
-        "Resources Defense Council, Inc., 467 U.S. 837 (1984).",
-        lookups=[{"citation": "467 U.S. 837", "status": "found",
-                  "case_name": "Chevron U.S.A. Inc. v. Natural Resources Defense Council, Inc.",
-                  "date_filed": "1984-06-25"}],
-        lookups_comprehensive=True,
-    )
-    bad = [f for f in result["findings"]
-           if f["check"] == "negative_treatment" and f["outcome"] == "fail"]
-    assert bad
-    assert "Loper Bright" in bad[0]["message"]
-
-
-def test_treatment_overlay_never_turns_silence_into_a_pass():
-    """A case the curated list does not cover must stay unverified."""
-    result = web.analyze(
-        "Bell Atlantic Corp. v. Twombly, 550 U.S. 544 (2007).",
-        lookups=[{"citation": "550 U.S. 544", "status": "found",
-                  "case_name": "Bell Atlantic Corp. v. Twombly",
-                  "date_filed": "2007-05-21"}],
-        lookups_comprehensive=True,
-    )
-    outcomes = [f["outcome"] for f in result["findings"]
-                if f["check"] == "negative_treatment"]
-    assert outcomes == ["skip"]
 
 
 def test_citations_needing_text_only_lists_quoted_ones():
