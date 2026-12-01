@@ -55,6 +55,92 @@
       "below is the offline result, so those citations are unverified.";
   }
 
+  /* CourtListener looks up at most 60 citations a minute, and the Worker
+   * takes 60 per request, so a long brief goes in batches. When CourtListener
+   * says to wait, this waits and retries that batch once; anything still not
+   * looked up stays unverified, never passed. */
+  var BATCH = 60;
+  function postLookup(url, payload) {
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (response) {
+      if (!response.ok) {
+        return response.json().catch(function () { return {}; })
+          .then(function (body) {
+            throw new Error(body.error || ("lookup service returned " + response.status));
+          });
+      }
+      return response.json();
+    });
+  }
+  function sleep(seconds, label) {
+    return new Promise(function (resolve) {
+      var left = seconds;
+      (function tick() {
+        if (left <= 0) { resolve(); return; }
+        status(label + " CourtListener allows 60 lookups a minute, so " +
+               "continuing in " + left + " seconds\u2026", { progress: .93 });
+        left -= 1;
+        setTimeout(tick, 1000);
+      })();
+    });
+  }
+  function lookupInBatches(url, citations, needText, needPages, cfr, cfrNeedText) {
+    var batches = [];
+    for (var i = 0; i < citations.length; i += BATCH) {
+      batches.push(citations.slice(i, i + BATCH));
+    }
+    if (!batches.length) batches.push([]);
+    var results = [], statutes = null, chain = Promise.resolve();
+    var failed = 0, lastError = null;
+    batches.forEach(function (batch, n) {
+      chain = chain.then(function () {
+        var inBatch = {};
+        batch.forEach(function (c) { inBatch[c] = true; });
+        var payload = {
+          citations: batch,
+          with_text: needText.filter(function (c) { return inBatch[c]; }),
+          with_pages: needPages.filter(function (c) { return inBatch[c]; }),
+          cfr: n === 0 ? cfr.map(function (c) { return { title: c.title, section: c.section }; }) : [],
+          cfr_with_text: n === 0 ? cfrNeedText : []
+        };
+        var label = batches.length > 1
+          ? "Looked up " + Math.min(n * BATCH, citations.length) + " of " +
+            citations.length + " citations."
+          : "";
+        status((label ? label + " " : "") + "Looking up citations\u2026", { progress: .93 });
+        return postLookup(url, payload).then(function (body) {
+          if (!body.retry_after) return body;
+          return sleep(body.retry_after, label || "Waiting on CourtListener.").then(function () {
+            payload.cfr = []; payload.cfr_with_text = [];
+            return postLookup(url, payload).then(function (again) {
+              again.statutes = body.statutes;
+              return again;
+            });
+          });
+        }).then(function (body) {
+          results = results.concat((body && body.results) || []);
+          if (n === 0) statutes = (body && body.statutes) || null;
+        }, function (err) {
+          // Keep what earlier batches found; this batch stays unverified.
+          failed += batch.length;
+          lastError = err;
+        });
+      });
+    });
+    return chain.then(function () {
+      if (failed && !results.length && !statutes) throw lastError;
+      if (failed) {
+        lookupWarning = failed + " of " + citations.length + " citations could not " +
+          "be looked up (" + ((lastError && lastError.message) || lastError) +
+          "). Those are marked unverified.";
+      }
+      return { results: results.length ? results : null, statutes: statutes };
+    });
+  }
+
   /* Two steps on purpose. Python parses the document and hands back bare
    * citation strings; those strings, and nothing else, are what gets POSTed.
    * The document cannot reach the network call because it is never in the
@@ -92,31 +178,11 @@
           { progress: .93 }
         );
         var sent = citations.concat(cfr.map(function (c) { return c.cite; }));
-        return fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            citations: citations,
-            with_text: needText,
-            with_pages: needPages,
-            cfr: cfr.map(function (c) { return { title: c.title, section: c.section }; }),
-            cfr_with_text: cfrNeedText
-          })
-        }).then(function (response) {
-          if (!response.ok) {
-            return response.json().catch(function () { return {}; })
-              .then(function (body) {
-                throw new Error(body.error || ("lookup service returned " + response.status));
-              });
-          }
-          return response.json();
-        }).then(function (body) {
-          state.sentCitations = sent;
-          return {
-            results: (body && body.results) || null,
-            statutes: (body && body.statutes) || null
-          };
-        });
+        return lookupInBatches(url, citations, needText, needPages, cfr, cfrNeedText)
+          .then(function (answers) {
+            state.sentCitations = sent;
+            return answers;
+          });
       })
       .catch(function (err) {
         state.sentCitations = null;
@@ -559,7 +625,7 @@
       var body = document.createElement("div");
       var subj = document.createElement("p");
       subj.className = "f-subject";
-      subj.textContent = f.subject;
+      subj.textContent = f.subject === "<document>" ? "Whole document" : f.subject;
       body.appendChild(subj);
       var msg = document.createElement("p");
       msg.className = "f-msg";

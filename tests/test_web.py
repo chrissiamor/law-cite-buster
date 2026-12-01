@@ -463,3 +463,18 @@ def test_unknown_last_page_still_catches_a_pincite_before_the_first():
 def test_nonsense_page_numbers_are_not_trusted():
     bad = [dict(e, first_page="483", last_page=True) for e in PIN_FOUND]
     assert all(o == "skip" for _, o, _ in _pin_outcomes(bad))
+
+
+def test_code_citations_are_not_read_as_cases():
+    """8 U.S.C. 1252 without a section sign is a statute, not a case with an
+    unknown reporter. Reading it as a case reported a false fabrication."""
+    import json
+    from lawcitebuster import web
+
+    text = ("See 8 U.S.C. 1252 (2018); 124 Stat. 119; 75 Fed. Reg. 1234; "
+            "Roe v. Wade, 410 U.S. 113, 120 (1973); 21 Cal. App. 5th 300.")
+    got = json.loads(web.extract_citations_json(json.dumps({"text": text})))
+    assert got["citations"] == ["410 U.S. 113", "21 Cal. App. 5th 300"]
+    rep = json.loads(web.analyze_json(json.dumps({"text": text, "name": "t"})))
+    assert not [f for f in rep["findings"]
+                if f["check"] == "reporter_known" and "U.S.C" in f["subject"]]

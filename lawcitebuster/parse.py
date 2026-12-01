@@ -364,6 +364,22 @@ _DATE_RES = (
 _SHORT_FORM_RE = re.compile(r"\b(?:id\.|ibid\.|supra|infra)\b", re.IGNORECASE)
 
 #: Words that look like a reporter in the generic pass but are not one.
+# Codes and session laws have the volume-word-number shape of a case cite
+# ("8 U.S.C. 1252", "124 Stat. 119") but are not cases. Read as cases they
+# would be reported as unknown reporters, which is a false accusation, and
+# sent to a case-law lookup that cannot find them. The statute pass handles
+# the codes it knows.
+_CODE_REPORTERS = {"USC", "USCA", "USCS", "CFR", "STAT", "FEDREG"}
+
+
+def _is_code_reporter(reporter: str) -> bool:
+    squashed = reporter.replace(".", "").replace(" ", "").upper()
+    return squashed in _CODE_REPORTERS or bool(
+        re.search(r"\b(?:Code|Codes|Comp|Laws|Rev|Stat|Ann)\b\.?$", reporter)
+        and not reporters.lookup(reporter)
+    )
+
+
 _GENERIC_STOPWORDS = {
     "the", "and", "of", "in", "at", "to", "see", "also", "cf", "but", "no", "nos",
     "note", "notes", "page", "pages", "pp", "p", "para", "paras", "section",
@@ -483,6 +499,8 @@ def _extract_known(text: str, index: _LineIndex, taken: list[tuple[int, int]]) -
         if _overlaps(span, taken):
             continue
         reporter_raw = " ".join(m.group("reporter").split())
+        if _is_code_reporter(reporter_raw):
+            continue
         rep = reporters.lookup(reporter_raw)
         court, year = _split_parenthetical(m.group("paren"))
         out.append(
@@ -513,6 +531,8 @@ def _extract_generic(text: str, index: _LineIndex, taken: list[tuple[int, int]])
         reporter_raw = " ".join(m.group("reporter").split())
         first = reporter_raw.split()[0].strip(".").lower()
         if first in _GENERIC_STOPWORDS:
+            continue
+        if _is_code_reporter(reporter_raw):
             continue
         if len(reporter_raw.replace(".", "").replace(" ", "")) < 2:
             continue
