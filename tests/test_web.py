@@ -408,3 +408,58 @@ def test_text_without_the_completeness_flag_is_treated_as_an_excerpt():
     )
     outcomes = {f["check"]: f["outcome"] for f in result["findings"]}
     assert outcomes["quote_supported"] == "skip"
+
+
+# --- pincites against the opinion's page range ---------------------------------
+
+PIN_DOC = (
+    "Brown v. Board of Education, 347 U.S. 483, 495 (1954). "
+    "Brown v. Board of Education, 347 U.S. 483, 499 (1954). "
+    "Jicarilla Apache Tribe v. United States, 601 F.2d 1116, 1110-1125 (10th Cir. 1979). "
+    "Bell Atlantic Corp. v. Twombly, 550 U.S. 544, 556 (2007). "
+    "Bell Atlantic Corp. v. Twombly, 550 U.S. 544, 540 (2007)."
+)
+
+
+def _pin_outcomes(lookups):
+    result = web.analyze(PIN_DOC, lookups=lookups, lookups_comprehensive=True,
+                         lookups_source="CourtListener")
+    return [(f["subject"].split(",")[-1].strip(), f["outcome"], f["message"])
+            for f in result["findings"] if f["check"] == "pincite_in_range"]
+
+
+PIN_FOUND = [
+    {"citation": "347 U.S. 483", "status": "found", "case_name": "Brown v. Board of Education",
+     "date_filed": "1954-05-17", "first_page": 483, "last_page": 496},
+    {"citation": "601 F.2d 1116", "status": "found", "case_name": "Jicarilla Apache Tribe v. United States",
+     "date_filed": "1979-06-22", "first_page": 1116, "last_page": 1136},
+    {"citation": "550 U.S. 544", "status": "found", "case_name": "Bell Atlantic Corp. v. Twombly",
+     "date_filed": "2007-05-21", "first_page": 544, "last_page": None},
+]
+
+
+def test_citations_needing_pages_lists_only_pincited_ones():
+    assert web.citations_needing_pages(PIN_DOC) == ["347 U.S. 483", "601 F.2d 1116", "550 U.S. 544"]
+    assert web.citations_needing_pages("Roe v. Wade, 410 U.S. 113 (1973).") == []
+
+
+def test_pincite_inside_the_range_passes_and_outside_fails():
+    got = _pin_outcomes(PIN_FOUND)
+    assert ("495", "pass") in [(p[-3:], o) for p, o, _ in got] or any(o == "pass" and "495" in m for _, o, m in got)
+    assert any(o == "fail" and "499" in m and "483 to 496" in m for _, o, m in got)
+
+
+def test_a_range_starting_before_the_opinion_fails_even_if_it_ends_inside():
+    got = _pin_outcomes(PIN_FOUND)
+    assert any(o == "fail" and "1110-1125" in m for _, o, m in got)
+
+
+def test_unknown_last_page_still_catches_a_pincite_before_the_first():
+    got = _pin_outcomes(PIN_FOUND)
+    assert any(o == "fail" and "540" in m and "begins on page 544" in m for _, o, m in got)
+    assert any(o == "skip" and "no page numbers" in m for _, o, m in got)
+
+
+def test_nonsense_page_numbers_are_not_trusted():
+    bad = [dict(e, first_page="483", last_page=True) for e in PIN_FOUND]
+    assert all(o == "skip" for _, o, _ in _pin_outcomes(bad))

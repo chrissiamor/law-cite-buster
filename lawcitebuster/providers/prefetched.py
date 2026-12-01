@@ -29,6 +29,14 @@ from . import Authority, LookupResult, Version, case_key
 _CITE_RE = re.compile(r"^\s*(?P<volume>\d{1,4})\s+(?P<reporter>.+?)\s+(?P<page>\d{1,5})\s*$")
 
 
+def _page(value: Any) -> int | None:
+    """A page number from the proxy, or None. Anything that is not a plausible
+    page is dropped rather than trusted, so nonsense cannot become a range."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if 0 < value < 100_000 else None
+
+
 class PrefetchedProvider:
     """Replays lookup answers supplied by the caller.
 
@@ -93,8 +101,8 @@ class PrefetchedProvider:
                     court=entry.get("court"),
                     year=year,
                     date_filed=date_filed,
-                    first_page=entry.get("first_page"),
-                    last_page=entry.get("last_page"),
+                    first_page=_page(entry.get("first_page")),
+                    last_page=_page(entry.get("last_page")),
                     url=entry.get("url"),
                     source=self.source,
                     text=text if isinstance(text, str) and text.strip() else None,

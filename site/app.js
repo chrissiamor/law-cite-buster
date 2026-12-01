@@ -75,6 +75,9 @@
         // Opinion text is asked for only where a quotation hangs off the
         // citation: opinions are large and most citations do not need one.
         var needText = parsed.need_text || [];
+        // Citations with a pincite also need the opinion's page range, which
+        // costs a fetch of the opinion, so only those are asked for.
+        var needPages = parsed.need_pages || [];
         // C.F.R. sections go to eCFR through the same proxy. Each is a title
         // number and a section number, nothing more; the document's date
         // stays here, because the comparison against it happens in Python.
@@ -95,6 +98,7 @@
           body: JSON.stringify({
             citations: citations,
             with_text: needText,
+            with_pages: needPages,
             cfr: cfr.map(function (c) { return { title: c.title, section: c.section }; }),
             cfr_with_text: cfrNeedText
           })

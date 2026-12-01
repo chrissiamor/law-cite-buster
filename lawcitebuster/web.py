@@ -116,6 +116,22 @@ def citations_needing_text(text: str) -> list[str]:
     return list(wanted)
 
 
+def citations_needing_pages(text: str) -> list[str]:
+    """Citations that carry a pincite, and so need the opinion's page range.
+
+    Finding the range costs a fetch of the opinion, so it is asked for only
+    where a pincite will be checked against it.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    doc = parse_document(text, name="scan")
+    wanted: dict[str, None] = {}
+    for cite in doc.cases:
+        if cite.pincite:
+            wanted.setdefault(cite.base, None)
+    return list(wanted)
+
+
 def extract_cfr(text: str) -> list[dict[str, Any]]:
     """The C.F.R. sections cited, as title and bare section number.
 
@@ -183,6 +199,7 @@ def extract_citations_json(payload: str) -> str:
             {
                 "citations": extract_citations(text),
                 "need_text": citations_needing_text(text),
+                "need_pages": citations_needing_pages(text),
                 "cfr": extract_cfr(text),
                 "cfr_need_text": cfr_needing_text(text),
             }
