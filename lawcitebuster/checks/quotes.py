@@ -74,10 +74,44 @@ def check_quote_attributed(doc: Document, ctx: CheckContext) -> Iterator[Finding
             )
 
 
+def _appears_in(fragments: list[str], haystack: str, floor: float) -> bool:
+    """Every fragment is in ``haystack``: verbatim, or close to it near a
+    place where its first words occur. Cheap enough to run against every
+    opinion a brief cites."""
+    for fragment in fragments:
+        if fragment in haystack:
+            continue
+        anchor = " ".join(fragment.split()[:3])
+        if len(anchor) < 8 or anchor not in haystack:
+            return False
+        if best_window_ratio(fragment, haystack) < floor:
+            return False
+    return True
+
+
+def _other_sources(doc: Document, ctx: CheckContext, exclude: object):
+    """(label, normalized text) for every other authority in this document
+    whose text the library returned."""
+    seen: set[str] = set()
+    for cite in list(doc.cases) + [s for s in doc.statutes if s.code != "§"]:
+        if cite is exclude:
+            continue
+        result = lookup_case(ctx, cite) if isinstance(cite, CaseCitation) else lookup_statute(ctx, cite)
+        a = result.authority
+        if result.status is not LookupStatus.FOUND or not a or not a.text:
+            continue
+        key = getattr(cite, "base", None) or cite.label
+        if key in seen:
+            continue
+        seen.add(key)
+        yield cite.label, normalize_for_quote_search(a.text)
+
+
 def check_quote_supported(doc: Document, ctx: CheckContext) -> Iterator[Finding]:
     """Do the quoted words appear in the cited authority?"""
     misquote_floor = float(ctx.opt("misquote_ratio", 0.85))
     min_words = int(ctx.opt("quote_min_words", 4))
+    other_cache: list[tuple[str, str]] | None = None
 
     for quote in doc.quotes:
         loc = Location(line=quote.line, span=(quote.span.start, quote.span.end))
@@ -85,6 +119,20 @@ def check_quote_supported(doc: Document, ctx: CheckContext) -> Iterator[Finding]
         if target is None:
             continue  # quote_attributed owns this case
 
+        if isinstance(target, CaseCitation) and target.outside:
+            yield Finding(
+                check="quote_supported",
+                outcome=Outcome.SKIP,
+                subject=quote.label,
+                message=(
+                    f"Not covered: the quotation is from {target.label}, "
+                    f"{target.outside}, outside the libraries this tool checks."
+                ),
+                severity=Severity.MINOR,
+                location=loc,
+                evidence={"coverage": "outside"},
+            )
+            continue
         if isinstance(target, CaseCitation):
             result = lookup_case(ctx, target)
         elif isinstance(target, StatuteCitation):
@@ -192,6 +240,32 @@ def check_quote_supported(doc: Document, ctx: CheckContext) -> Iterator[Finding]
             # "not found" here would be true but misleading.
             continue
         else:
+            # Before calling the words invented: a brief often quotes one
+            # case through another ("quoting X"), and the reader may have
+            # tied the quotation to the wrong one of two nearby citations.
+            # If the words are in another authority this brief cites, say so.
+            if other_cache is None:
+                other_cache = list(_other_sources(doc, ctx, exclude=None))
+            elsewhere = next(
+                (label for label, text in other_cache
+                 if label != target.label and _appears_in(fragments, text, misquote_floor)),
+                None,
+            )
+            if elsewhere:
+                yield Finding(
+                    check="quote_supported",
+                    outcome=Outcome.WARN,
+                    subject=quote.label,
+                    message=(
+                        f"Not found in {target.label}, but these words appear in "
+                        f"{elsewhere}, also cited in this document. Check which "
+                        "authority the quotation belongs to."
+                    ),
+                    severity=Severity.MINOR,
+                    location=loc,
+                    evidence={"found_in": elsewhere, "similarity": round(worst, 3)},
+                )
+                continue
             yield Finding(
                 check="quote_supported",
                 outcome=Outcome.FAIL,

@@ -47,6 +47,9 @@ class CaseCitation:
     parenthetical: str | None = None
     is_short_form: bool = False
     source: str = "regex"  # or "eyecite"
+    #: Set when this is not US case law a US library could confirm (a
+    #: foreign report, a treaty, a Westlaw number): what it is, in words.
+    outside: str | None = None
     #: Offset where the case name begins, when one was found.
     name_start: int | None = None
 
@@ -152,6 +155,9 @@ class Document:
     text: str
     lines: list[str] = field(default_factory=list)
     cases: list[CaseCitation] = field(default_factory=list)
+    #: Volume-and-page citations outside US case law (see CaseCitation.outside).
+    #: Kept apart so checks built on US reporters never judge them.
+    outside_cases: list[CaseCitation] = field(default_factory=list)
     statutes: list[StatuteCitation] = field(default_factory=list)
     quotes: list[Quotation] = field(default_factory=list)
     defined_terms: list[DefinedTerm] = field(default_factory=list)
@@ -1023,6 +1029,18 @@ def parse_document(
     all_cites: list[CaseCitation | StatuteCitation] = [*cases, *statutes]
 
     quotes = _extract_quotes(text, index, all_cites, min_words=min_quote_words)
+
+    # Quotations are attributed first, so a quote from a foreign case stays
+    # tied to it; only then are such citations set apart.
+    from . import reporters as _reporters
+
+    outside_cases: list[CaseCitation] = []
+    for c in cases:
+        at = text.find(f"{c.volume} ", c.span.start, c.span.end + 1)
+        at = c.span.start if at < 0 else at
+        c.outside = _reporters.outside_coverage(c.reporter, text[max(0, at - 14):at])
+    outside_cases = [c for c in cases if c.outside]
+    cases = [c for c in cases if not c.outside]
     defined, candidates = _extract_definitions(text, index)
     anchors = _extract_anchors(lines)
 
@@ -1048,6 +1066,7 @@ def parse_document(
         text=text,
         lines=lines,
         cases=cases,
+        outside_cases=outside_cases,
         statutes=statutes,
         quotes=quotes,
         defined_terms=defined,
@@ -1060,6 +1079,7 @@ def parse_document(
         "characters": len(text),
         "lines": len(lines),
         "case_citations": len(cases),
+        "outside_citations": len(outside_cases),
         "statute_citations": len(statutes),
         "quotations": len(quotes),
         "defined_terms": len({d.term.lower() for d in defined}),

@@ -605,12 +605,14 @@
 
     var t = el("tallies");
     t.textContent = "";
-    [["fail", "Failed"], ["warn", "Warnings"], ["skip", "Unverified"], ["pass", "Passed"]]
+    [["fail", "Failed"], ["warn", "Warnings"], ["skip", "Unverified"],
+     ["outside", "Not covered"], ["pass", "Passed"]]
+      .filter(function (p) { return p[0] !== "outside" || rep.counts.outside; })
       .forEach(function (p) {
         var d = document.createElement("div");
         var dt = document.createElement("dt"); dt.textContent = p[1];
         var dd = document.createElement("dd");
-        dd.textContent = rep.counts[p[0]];
+        dd.textContent = rep.counts[p[0]] || 0;
         dd.className = "t-" + p[0];
         d.appendChild(dt); d.appendChild(dd); t.appendChild(d);
       });
@@ -624,7 +626,7 @@
 
   function renderGap(rep) {
     var box = el("unverified-notice");
-    if (!rep.counts.skip && !lookupWarning) { box.hidden = true; return; }
+    if (!rep.counts.skip && !rep.counts.outside && !lookupWarning) { box.hidden = true; return; }
     box.hidden = false;
     var missing = (rep.library_checks || []).filter(function (n) {
       return (rep.checks_not_run || []).indexOf(n) !== -1;
@@ -645,8 +647,15 @@
         "opinion, and whether an authority has been overruled. They are " +
         "marked unverified, never passed.");
     } else {
-      parts.push(rep.counts.skip + " checks could not be completed. They are " +
-        "marked unverified, which is not the same as passing.");
+      if (rep.counts.skip) {
+        parts.push(rep.counts.skip + " checks could not be completed. They are " +
+          "marked unverified, which is not the same as passing.");
+      }
+      if (rep.counts.outside) {
+        parts.push(rep.counts.outside + " are not covered: foreign law reports, " +
+          "treaties, database numbers and similar sources that no US law " +
+          "library this page uses holds. Check those by hand.");
+      }
     }
     el("unverified-text").textContent = parts.join(" ");
   }
@@ -670,7 +679,7 @@
     var box = el("filters");
     box.textContent = "";
     [["all", "All"], ["fail", "Failed"], ["warn", "Warnings"],
-     ["skip", "Unverified"], ["pass", "Passed"]].forEach(function (p) {
+     ["skip", "Unverified"], ["outside", "Not covered"], ["pass", "Passed"]].forEach(function (p) {
       var key = p[0];
       var n = key === "all"
         ? rep.findings.filter(function (f) { return f.outcome !== "pass"; }).length
@@ -696,6 +705,8 @@
     var items = rep.findings.filter(function (f) {
       if (state.filter === "pass") return f.outcome === "pass";
       if (f.outcome === "pass") return false;
+      if (state.filter === "outside") return f.coverage === "outside";
+      if (state.filter === "skip") return f.outcome === "skip" && f.coverage !== "outside";
       return state.filter === "all" || f.outcome === state.filter;
     });
 
@@ -713,7 +724,9 @@
 
       var mark = document.createElement("div");
       mark.className = "f-mark " + f.outcome;
-      mark.textContent = GLYPH[f.outcome] + " " + LABEL[f.outcome];
+      mark.textContent = f.coverage === "outside"
+        ? "\u2013 NOT COVERED"
+        : GLYPH[f.outcome] + " " + LABEL[f.outcome];
       var ck = document.createElement("span");
       ck.className = "f-check";
       ck.textContent = f.check;
@@ -857,6 +870,7 @@
       "# Law-Cite-Buster report: " + rep.document, "",
       "**Verdict: " + rep.verdict + "**: " + rep.counts.fail + " failed, " +
         rep.counts.warn + " warnings, " + rep.counts.skip + " unverified, " +
+        (rep.counts.outside ? rep.counts.outside + " not covered, " : "") +
         rep.counts.pass + " passed.", ""
     ];
     if (!rep.has_library) {

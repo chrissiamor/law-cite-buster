@@ -470,11 +470,24 @@ def analyze(
         ran = [c for c in ran if c not in offline]
     not_run = sorted(set(c.name for c in checks) - set(ran))
 
+    # "Not covered" is kept apart from "unverified": unverified means a
+    # check this tool should be able to do could not finish; not covered
+    # means the citation is outside every library it has (a foreign report,
+    # a treaty, a Westlaw number). Neither is ever a pass.
+    def _coverage(f: Any) -> str | None:
+        ev = f.evidence if isinstance(getattr(f, "evidence", None), dict) else {}
+        return "outside" if f.outcome is Outcome.SKIP and ev.get("coverage") == "outside" else None
+
+    counts = dict(report.counts)
+    outside = sum(1 for f in findings if _coverage(f))
+    counts["skip"] = counts.get("skip", 0) - outside
+    counts["outside"] = outside
+
     return {
         "document": name,
         "verdict": report.verdict(),
         "verdict_strict": report.verdict(strict=True),
-        "counts": report.counts,
+        "counts": counts,
         "stats": report.stats,
         "has_library": has_library,
         "checks_run": ran,
@@ -496,6 +509,7 @@ def analyze(
                 "suggestion": f.suggestion,
                 "line": f.location.line if f.location else None,
                 "url": f.url,
+                "coverage": _coverage(f),
                 # For "jump to this in the document" in the Word add-in.
                 "locator": _locator_for(f.subject, doc),
             }

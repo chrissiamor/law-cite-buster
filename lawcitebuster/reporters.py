@@ -15,6 +15,8 @@ citation.
 
 from __future__ import annotations
 
+import re
+
 import json
 import os
 from dataclasses import dataclass
@@ -374,6 +376,54 @@ _FOREIGN = {
     "nswlr": "New South Wales Law Reports (Australia)",
     "aljr": "Australian Law Journal Reports",
 }
+
+
+#: Things cited with a volume and page that are not US case law at all.
+_NOT_CASE_LAW = {
+    "unts": "a treaty in the United Nations Treaty Series",
+    "ust": "a treaty in United States Treaties and Other International Agreements",
+    "tias": "a treaty in the Treaties and Other International Acts Series",
+    "ilm": "a document in International Legal Materials",
+    "lnts": "a treaty in the League of Nations Treaty Series",
+    "supctr": "a Rule of the Supreme Court of the United States",
+}
+_SECONDARY_RE = re.compile(
+    r"\b(?:Dictionary|Dict\.|Encyclopedia|Restatement|Treatise)\b"
+    r"|\bL\.\s?(?:Rev|J|Q)\.|\bLaw\s+(?:Review|Journal|Quarterly)\b",
+    re.IGNORECASE,
+)
+_YEAR_FIRST_RE = re.compile(r"([\[(])\s*((?:1[6-9]|20)\d{2})\s*[\])]\s*$")
+
+
+def outside_coverage(reporter: str, before: str = "") -> str | None:
+    """What a volume-and-page citation is, when it is not US case law a US
+    library could confirm. None for ordinary US reporters.
+
+    ``before`` is the text just ahead of the volume number. Commonwealth
+    courts cite reports with the year first, "[2018] 1 S.C.R. 398" or
+    "(2009) 237 CLR 582", which no US reporter does in brackets. California
+    style does put a year in parentheses first, so a parenthesized year
+    counts only when no US reporter by that name was publishing that year.
+    """
+    squashed = _normalize(reporter).translate(_SQUASH).lower()
+    if squashed in _NOT_CASE_LAW:
+        return _NOT_CASE_LAW[squashed]
+    if _SECONDARY_RE.search(reporter):
+        return "a secondary source (a dictionary, treatise or journal), not a case"
+    rep = lookup(reporter)
+    if rep is not None and rep.jurisdiction in ("specialty_west", "specialty_lexis"):
+        return ("a Westlaw or Lexis database citation, which free case-law "
+                "libraries do not index")
+    m = _YEAR_FIRST_RE.search(before or "")
+    if m:
+        year = int(m.group(2))
+        if m.group(1) == "[" or rep is None or not rep.covers_year(year):
+            return ("a law report from outside the United States (it is cited "
+                    "year first, as Commonwealth reports are)")
+    foreign = foreign_report(reporter)
+    if foreign:
+        return f"a law report from outside the United States ({foreign})"
+    return None
 
 
 def foreign_report(cite: str) -> str | None:
