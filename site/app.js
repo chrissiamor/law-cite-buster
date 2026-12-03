@@ -200,10 +200,8 @@
    * payload: the payload is built from the parse result. */
   function maybeLookup(text) {
     var url = proxyUrl();
-    var wanted = el("opt-lookup") && el("opt-lookup").checked;
     state.sentCitations = null;
-    if (url && !wanted) { lookupError = "off"; }
-    if (!url || !wanted) { return Promise.resolve(null); }
+    if (!url) { return Promise.resolve(null); }
 
     var py = state.py;
     py.globals.set("_scan", JSON.stringify({ text: text }));
@@ -917,16 +915,12 @@
     if (url) {
       var host;
       try { host = new URL(url).host; } catch (e) { host = url; }
-      el("opt-lookup").disabled = false;
       el("opt-lookup-note").textContent =
-        "Sends only citation strings, such as “410 U.S. 113”, to " +
-        "CourtListener. Your document is never sent, and the results list " +
-        "exactly what was. Turn this off and nothing leaves this tab, but " +
-        "no case can be confirmed real.";
+        "Every case is looked up in public law libraries. Only the citation " +
+        "numbers, such as “410 U.S. 113”, are sent; your document never " +
+        "is, and the results list exactly what was.";
       el("opt-lookup-note").title = "Through " + host;
     } else {
-      el("opt-lookup").disabled = true;
-      el("opt-lookup").checked = false;
       el("opt-lookup-note").textContent =
         "No lookup service is wired into this page, so it cannot ask a " +
         "library whether a case exists. Load your own authority list below " +
