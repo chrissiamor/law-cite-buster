@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as _dt
 from typing import Iterator
 
+from ..providers.prefetched import SESSION_LAW_CODES
 from ..core import Check, CheckContext, Finding, Location, Outcome, Severity
 from ..parse import Document
 from ..providers import LookupStatus
@@ -31,7 +32,7 @@ def check_authority_version(doc: Document, ctx: CheckContext) -> Iterator[Findin
     """Was the provision verified as of the date the document needs?"""
     needed = _parse_date(ctx.as_of) or doc.date
     for statute in doc.statutes:
-        if statute.code == "§":
+        if statute.code == "§" or statute.code in SESSION_LAW_CODES:
             continue
         result = lookup_statute(ctx, statute)
         if result.status is not LookupStatus.FOUND or not result.authority:
@@ -96,7 +97,7 @@ def check_authority_version(doc: Document, ctx: CheckContext) -> Iterator[Findin
 def check_provision_repealed(doc: Document, ctx: CheckContext) -> Iterator[Finding]:
     """Has the cited provision been repealed or superseded outright?"""
     for statute in doc.statutes:
-        if statute.code == "§":
+        if statute.code == "§" or statute.code in SESSION_LAW_CODES:
             continue
         result = lookup_statute(ctx, statute)
         if result.status is not LookupStatus.FOUND or not result.authority:
@@ -168,7 +169,7 @@ def check_provision_amended_since(doc: Document, ctx: CheckContext) -> Iterator[
     """
     needed = _parse_date(ctx.as_of) or doc.date
     for statute in doc.statutes:
-        if statute.code == "§":
+        if statute.code == "§" or statute.code in SESSION_LAW_CODES:
             continue
         result = lookup_statute(ctx, statute)
         if result.status is not LookupStatus.FOUND or not result.authority:

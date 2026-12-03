@@ -269,6 +269,15 @@ _STATUTE_RE = re.compile(
     re.UNICODE,
 )
 
+# Public laws ("Pub. L. No. 111-148", "Pub. L. 104–193") and the Statutes at
+# Large ("124 Stat. 119"). Read as statutes so they are looked up as session
+# laws, never as court cases with an unknown reporter.
+_PUBLIC_LAW_RE = re.compile(
+    r"\bPub(?:lic)?\.?\s*L(?:aw|\.)?\s*(?:No\.?\s*)?"
+    r"(?P<congress>\d{1,3})\s*[-\u2010-\u2014]\s*(?P<number>\d{1,4})\b"
+)
+_STATUTES_AT_LARGE_RE = re.compile(r"\b(?P<volume>\d{1,3})\s+Stat\.\s*(?P<page>\d{1,5})\b")
+
 _BARE_SECTION_RE = re.compile(
     r"§{1,2}\s*(?P<section>\d+(?:[\w.()-]*[\w)])?)"
 )
@@ -369,7 +378,8 @@ _SHORT_FORM_RE = re.compile(r"\b(?:id\.|ibid\.|supra|infra)\b", re.IGNORECASE)
 # would be reported as unknown reporters, which is a false accusation, and
 # sent to a case-law lookup that cannot find them. The statute pass handles
 # the codes it knows.
-_CODE_REPORTERS = {"USC", "USCA", "USCS", "CFR", "STAT", "FEDREG"}
+_CODE_REPORTERS = {"USC", "USCA", "USCS", "CFR", "STAT", "FEDREG", "PUBL", "PUBLNO",
+                   "PUBLAW", "PUBLAWNO", "PL"}
 
 
 def _is_code_reporter(reporter: str) -> bool:
@@ -663,6 +673,36 @@ def _extract_statutes(text: str, index: _LineIndex) -> list[StatuteCitation]:
                 code=code,
                 title=m.group("title"),
                 section=m.group("section").strip(" .,"),
+                span=Span(*span),
+                line=index.line_of(m.start()),
+            )
+        )
+        taken.append(span)
+    for m in _PUBLIC_LAW_RE.finditer(text):
+        span = (m.start(), m.end())
+        if _overlaps(span, taken):
+            continue
+        out.append(
+            StatuteCitation(
+                raw=f"Pub. L. No. {m.group('congress')}-{m.group('number')}",
+                code="Pub. L.",
+                title=m.group("congress"),
+                section=m.group("number"),
+                span=Span(*span),
+                line=index.line_of(m.start()),
+            )
+        )
+        taken.append(span)
+    for m in _STATUTES_AT_LARGE_RE.finditer(text):
+        span = (m.start(), m.end())
+        if _overlaps(span, taken):
+            continue
+        out.append(
+            StatuteCitation(
+                raw=f"{m.group('volume')} Stat. {m.group('page')}",
+                code="Stat.",
+                title=m.group("volume"),
+                section=m.group("page"),
                 span=Span(*span),
                 line=index.line_of(m.start()),
             )

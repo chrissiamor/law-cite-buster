@@ -55,7 +55,16 @@ def check_reporter_known(doc: Document, ctx: CheckContext) -> Iterator[Finding]:
         via_db = reporters.reporters_db_knows(cite.reporter)
         known = via_db if via_db is not None else reporters.is_known(cite.reporter)
         source = "reporters-db" if via_db is not None else "built-in table"
-        if known:
+        foreign = None if known else reporters.foreign_report(cite.reporter)
+        if foreign:
+            yield Finding(
+                check="reporter_known",
+                outcome=Outcome.PASS,
+                subject=cite.label,
+                message=f"Reporter {cite.reporter!r} recognized as a foreign law report ({foreign}).",
+                location=_loc(cite),
+            )
+        elif known:
             yield Finding(
                 check="reporter_known",
                 outcome=Outcome.PASS,

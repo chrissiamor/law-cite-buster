@@ -340,3 +340,48 @@ def reporters_db_knows(cite: str) -> bool | None:
         if str(candidate).translate(_SQUASH).lower() == key:
             return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# foreign law reports
+# ---------------------------------------------------------------------------
+
+#: Common law reports from outside the United States, by squashed
+#: abbreviation. A brief may cite them properly, so they are neither unknown
+#: reporters nor evidence of fabrication; they are simply outside the US law
+#: libraries this tool can look things up in. Only used when the US tables do
+#: not already know the abbreviation.
+_FOREIGN = {
+    "hkc": "Hong Kong Cases",
+    "hklr": "Hong Kong Law Reports",
+    "hklrd": "Hong Kong Law Reports & Digest",
+    "hkcfar": "Hong Kong Court of Final Appeal Reports",
+    "nzlr": "New Zealand Law Reports",
+    "ac": "Law Reports, Appeal Cases (England and Wales)",
+    "qb": "Law Reports, Queen's Bench (England and Wales)",
+    "kb": "Law Reports, King's Bench (England and Wales)",
+    "ch": "Law Reports, Chancery (England and Wales)",
+    "fam": "Law Reports, Family (England and Wales)",
+    "wlr": "Weekly Law Reports (England and Wales)",
+    "aller": "All England Law Reports",
+    "lloydsrep": "Lloyd's Law Reports (England and Wales)",
+    "dlr": "Dominion Law Reports (Canada)",
+    "ecr": "European Court Reports",
+    "ehrr": "European Human Rights Reports",
+    "ilr": "International Law Reports",
+    "slr": "Singapore Law Reports",
+    "slrr": "Singapore Law Reports (Reissue)",
+    "nswlr": "New South Wales Law Reports (Australia)",
+    "aljr": "Australian Law Journal Reports",
+}
+
+
+def foreign_report(cite: str) -> str | None:
+    """The name of a non-US law report, or None.
+
+    None also when the US tables know the abbreviation, so a US reporter that
+    happens to share letters with a foreign one is never relabeled.
+    """
+    if is_known(cite):
+        return None
+    return _FOREIGN.get(_normalize(cite).translate(_SQUASH).lower())

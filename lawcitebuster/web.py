@@ -90,8 +90,14 @@ def extract_citations(text: str) -> list[str]:
     if not isinstance(text, str):
         raise TypeError("text must be a string")
     doc = parse_document(text, name="scan")
+    from . import reporters
+
     seen: dict[str, None] = {}
     for cite in doc.cases:
+        # Foreign reports are outside every library this page can ask, so
+        # they are not sent anywhere.
+        if reporters.foreign_report(cite.reporter):
+            continue
         seen.setdefault(cite.base, None)
     return list(seen)
 
@@ -187,6 +193,52 @@ def cfr_needing_text(text: str) -> list[str]:
     return list(wanted)
 
 
+def extract_govinfo(text: str) -> list[dict[str, Any]]:
+    """U.S. Code sections, public laws and Statutes at Large pages, as numbers.
+
+    Each item is only numbers (title and section, Congress and law number,
+    volume and page) plus a display label that stays in the browser.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    from .providers.prefetched import govinfo_key
+
+    doc = parse_document(text, name="scan")
+    seen: dict[str, dict[str, Any]] = {}
+    for statute in doc.statutes:
+        key = govinfo_key(statute.code, statute.title, statute.section)
+        if key is None or key in seen:
+            continue
+        kind, a, b = key.split(":")
+        if kind == "usc":
+            item = {"kind": "usc", "title": int(a), "section": b}
+        elif kind == "plaw":
+            item = {"kind": "plaw", "congress": int(a), "number": int(b)}
+        else:
+            item = {"kind": "stat", "volume": int(a), "page": int(b)}
+        item["key"] = key
+        seen[key] = item
+    return list(seen.values())
+
+
+def govinfo_needing_text(text: str) -> list[str]:
+    """U.S. Code sections a quotation hangs off, keyed "usc:title:section"."""
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    from .parse import StatuteCitation
+    from .providers.prefetched import govinfo_key
+
+    doc = parse_document(text, name="scan")
+    wanted: dict[str, None] = {}
+    for quote in doc.quotes:
+        target = quote.attributed_to
+        if isinstance(target, StatuteCitation):
+            key = govinfo_key(target.code, target.title, target.section)
+            if key and key.startswith("usc:"):
+                wanted.setdefault(key, None)
+    return list(wanted)
+
+
 def extract_citations_json(payload: str) -> str:
     """Return the citations found, and which of them need opinion text."""
     try:
@@ -202,6 +254,8 @@ def extract_citations_json(payload: str) -> str:
                 "need_pages": citations_needing_pages(text),
                 "cfr": extract_cfr(text),
                 "cfr_need_text": cfr_needing_text(text),
+                "govinfo": extract_govinfo(text),
+                "govinfo_need_text": govinfo_needing_text(text),
             }
         )
     except Exception as exc:  # noqa: BLE001
@@ -270,6 +324,7 @@ def _build_library(
     lookups_comprehensive: bool,
     lookups_source: str | None,
     statute_lookups: list[dict[str, Any]] | None = None,
+    govinfo_lookups: list[dict[str, Any]] | None = None,
 ):
     """Stack whatever the caller has: a pasted corpus, prefetched lookups, both.
 
@@ -297,6 +352,11 @@ def _build_library(
         from .providers.prefetched import PrefetchedStatuteProvider
 
         providers.append(PrefetchedStatuteProvider(statute_lookups))
+
+    if govinfo_lookups:
+        from .providers.prefetched import PrefetchedGovInfoProvider
+
+        providers.append(PrefetchedGovInfoProvider(govinfo_lookups))
 
     if not providers:
         return None
@@ -343,6 +403,7 @@ def analyze(
     lookups_source: str | None = None,
     statute_lookups: list[dict[str, Any]] | None = None,
     lookup_error: str | None = None,
+    govinfo_lookups: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Check a document and return a JSON-safe result for the front end.
 
@@ -356,7 +417,8 @@ def analyze(
         raise TypeError("text must be a string")
 
     library = _build_library(
-        corpus_json, lookups, lookups_comprehensive, lookups_source, statute_lookups
+        corpus_json, lookups, lookups_comprehensive, lookups_source, statute_lookups,
+        govinfo_lookups,
     )
     has_library = library is not None
     if library is None:
@@ -503,6 +565,7 @@ def analyze_json(payload: str) -> str:
             lookups_source=request.get("lookups_source"),
             statute_lookups=request.get("statute_lookups"),
             lookup_error=request.get("lookup_error"),
+            govinfo_lookups=request.get("govinfo_lookups"),
         )
     except Exception as exc:  # noqa: BLE001 - the browser needs a message, not a traceback
         return json.dumps({"error": f"{type(exc).__name__}: {exc}"})

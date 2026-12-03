@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Iterator
 
+from .. import reporters
 from ..core import Check, CheckContext, Finding, Location, Outcome, Severity
 from ..parse import CaseCitation, Document, StatuteCitation
 from ..providers import LookupResult, LookupStatus
@@ -55,6 +56,21 @@ def _loc(cite: Any) -> Location:
 def check_authority_exists(doc: Document, ctx: CheckContext) -> Iterator[Finding]:
     """Does the cited authority exist in the law library?"""
     for cite in doc.cases:
+        foreign = reporters.foreign_report(cite.reporter)
+        if foreign:
+            yield Finding(
+                check="authority_exists",
+                outcome=Outcome.SKIP,
+                subject=cite.label,
+                message=(
+                    f"Not verified: this is a foreign law report ({foreign}). "
+                    "The libraries this tool checks cover US law only, so "
+                    "confirm it in that jurisdiction's own reports."
+                ),
+                severity=Severity.MINOR,
+                location=_loc(cite),
+            )
+            continue
         result = lookup_case(ctx, cite)
         if result.status is LookupStatus.FOUND:
             a = result.authority

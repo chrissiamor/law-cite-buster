@@ -325,3 +325,165 @@ class PrefetchedStatuteProvider:
         return LookupResult.unavailable(
             "this section was not submitted for lookup", provider=self.name
         )
+
+
+# ---------------------------------------------------------------------------
+# GovInfo: the U.S. Code, public laws, Statutes at Large
+# ---------------------------------------------------------------------------
+
+#: The part of a U.S. Code section GovInfo is asked about: "1983",
+#: "2000e-2", "1395w-4". Subsection designators are dropped. Kept in step
+#: with USC_SECTION_RE in the Worker, which refuses anything else.
+USC_SECTION_RE = re.compile(r"^\d{1,5}[A-Za-z]{0,4}(?:-\d{1,4}[A-Za-z]{0,3})?$")
+_USC_BASE_RE = re.compile(r"^\d{1,5}[A-Za-z]{0,4}(?:[-‐-—]\d{1,4}[A-Za-z]{0,3})?")
+
+#: Session laws: what the temporal checks (repealed, amended since) mean for
+#: a code section does not apply to a law as enacted.
+SESSION_LAW_CODES = ("Pub. L.", "Stat.")
+
+
+def _squash(code: str) -> str:
+    return code.replace(".", "").replace(" ", "").upper()
+
+
+def usc_base_section(section: str) -> str | None:
+    m = _USC_BASE_RE.match(re.sub(r"\s+", "", str(section or "")))
+    if not m:
+        return None
+    base = re.sub(r"[‐-—]", "-", m.group(0))
+    return base if USC_SECTION_RE.match(base) else None
+
+
+def govinfo_key(code: str, title: Any, section: Any) -> str | None:
+    """"usc:42:1983", "plaw:111:148" or "stat:124:119", or None."""
+    sq = _squash(code)
+    try:
+        a = int(str(title))
+    except (TypeError, ValueError):
+        return None
+    if sq in ("USC", "USCA", "USCS"):
+        base = usc_base_section(section)
+        return f"usc:{a}:{base}" if base and 1 <= a <= 54 else None
+    try:
+        b = int(str(section))
+    except (TypeError, ValueError):
+        return None
+    if sq == "PUBL" and 1 <= a <= 130 and 1 <= b <= 9999:
+        return f"plaw:{a}:{b}"
+    if sq == "STAT" and 1 <= a <= 200 and 1 <= b <= 99999:
+        return f"stat:{a}:{b}"
+    return None
+
+
+_REPEAL_DATE_RE = re.compile(
+    r"\b(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},\s+\d{4}"
+)
+
+
+class PrefetchedGovInfoProvider:
+    """Replays GovInfo answers the front end fetched through the proxy.
+
+    A not-found answer is only ever produced where GovInfo is complete: the
+    current U.S. Code edition, and public laws from the 104th Congress on.
+    Everything else arrives as unavailable and is reported unverified.
+    """
+
+    name = "GovInfo"
+    comprehensive = True
+
+    def __init__(self, results: Iterable[dict[str, Any]] | None = None) -> None:
+        self._found: dict[str, Authority] = {}
+        self._missing: dict[str, str] = {}
+        self._unavailable: dict[str, str] = {}
+        for entry in results or []:
+            if isinstance(entry, dict):
+                self._load(entry)
+
+    @property
+    def size(self) -> int:
+        return len(self._found) + len(self._missing)
+
+    def _load(self, entry: dict[str, Any]) -> None:
+        kind = entry.get("kind")
+        if kind == "usc":
+            key = govinfo_key("U.S.C.", entry.get("title"), entry.get("section"))
+        elif kind == "plaw":
+            key = govinfo_key("Pub. L.", entry.get("congress"), entry.get("number"))
+        elif kind == "stat":
+            key = govinfo_key("Stat.", entry.get("volume"), entry.get("page"))
+        else:
+            return
+        if key is None:
+            return
+        status = str(entry.get("status") or "").lower()
+        detail = str(entry.get("detail") or "")
+        if status == "found":
+            self._found[key] = self._authority(key, entry)
+        elif status == "not_found":
+            self._missing[key] = detail or "GovInfo has no such provision"
+        else:
+            self._unavailable[key] = detail or "GovInfo lookup did not complete"
+
+    def _authority(self, key: str, entry: dict[str, Any]) -> Authority:
+        kind, a, b = key.split(":")
+        url = entry.get("url") if isinstance(entry.get("url"), str) else None
+        if kind != "usc":
+            cite = f"Pub. L. No. {a}-{b}" if kind == "plaw" else f"{a} Stat. {b}"
+            return Authority(cite=cite, url=url, source=self.name, raw={"via": "govinfo"})
+
+        as_of = str(entry.get("as_of") or "")
+        as_of = as_of if re.match(r"^\d{4}-\d{2}-\d{2}$", as_of) else None
+        text = entry.get("text") if isinstance(entry.get("text"), str) else None
+        years = sorted({
+            str(y) for y in (entry.get("amendment_years") or [])
+            if re.match(r"^\d{4}$", str(y))
+        })
+        # The first version stands for the section as enacted; each
+        # amendment year starts another. GovInfo gives years, not dates, so
+        # an amendment in the same calendar year as the document is not
+        # counted as after it.
+        starts: list[str | None] = [None] + years
+        versions = [
+            Version(
+                text=(text or "") if i == len(starts) - 1 else "",
+                effective_from=start,
+                effective_to=starts[i + 1] if i + 1 < len(starts) else None,
+                note="" if i else "as enacted",
+            )
+            for i, start in enumerate(starts)
+        ]
+        repealed_on = None
+        if entry.get("repealed"):
+            heading = str(entry.get("heading") or "")
+            found = _REPEAL_DATE_RE.search(heading)
+            repealed_on = found.group(0) if found else "a date GovInfo does not state"
+        return Authority(
+            cite=f"{a} U.S.C. § {b}",
+            text=text,
+            text_is_complete=bool(text) and bool(entry.get("text_is_complete")),
+            date_filed=as_of,
+            url=url,
+            source=self.name,
+            versions=versions,
+            tracks_versions=True,
+            repealed_on=repealed_on,
+            raw={"as_of": as_of, "via": "govinfo", "heading": entry.get("heading")},
+        )
+
+    def lookup_case(self, volume: int, reporter: str, page: int) -> LookupResult:
+        return LookupResult.unavailable("covers statutes only", provider=self.name)
+
+    def lookup_statute(self, code: str, title: str | None, section: str) -> LookupResult:
+        key = govinfo_key(code, title, section)
+        if key is None:
+            return LookupResult.unavailable(
+                "covers the U.S. Code, public laws and the Statutes at Large only",
+                provider=self.name,
+            )
+        if key in self._found:
+            return LookupResult.hit(self._found[key], provider=self.name)
+        if key in self._missing:
+            return LookupResult.missing(self._missing[key], provider=self.name)
+        if key in self._unavailable:
+            return LookupResult.unavailable(self._unavailable[key], provider=self.name)
+        return LookupResult.unavailable("this was not submitted for lookup", provider=self.name)
