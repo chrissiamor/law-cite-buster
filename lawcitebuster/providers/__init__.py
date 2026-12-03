@@ -261,6 +261,7 @@ class Library:
 
         negative: LookupResult | None = None
         unavailable: list[str] = []
+        out_of_scope: list[str] = []
 
         for provider in self.providers:
             self.calls += 1
@@ -285,9 +286,16 @@ class Library:
                     return result
                 negative = negative or result
             else:
-                unavailable.append(
-                    f"{provider.name}: {result.detail}" if provider.name else result.detail
-                )
+                detail = result.detail or ""
+                if detail.startswith("covers "):
+                    # "covers case law only": this provider is simply the
+                    # wrong library for this kind of citation. Said only if
+                    # no provider had anything more useful to say.
+                    out_of_scope.append(f"{provider.name}: {detail}")
+                elif not provider.name or detail.startswith(provider.name):
+                    unavailable.append(detail)
+                else:
+                    unavailable.append(f"{provider.name}: {detail}")
 
         # No provider found it and none that denied it was comprehensive.
         if negative is not None and not self.comprehensive:
@@ -298,6 +306,8 @@ class Library:
             )
         if unavailable:
             return LookupResult.unavailable("; ".join(unavailable))
+        if out_of_scope:
+            return LookupResult.unavailable("; ".join(out_of_scope))
         return LookupResult.unavailable("no provider could answer")
 
     def _overlay_treatment(self, result: LookupResult) -> None:

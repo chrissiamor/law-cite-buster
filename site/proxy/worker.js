@@ -271,6 +271,159 @@ async function ecfrTitleDates(env) {
  *
  * eCFR answers a section it has never had with 200 and an empty list, not a
  * 404, so "no versions" is what not_found means here. */
+/* The US Code, public laws and the Statutes at Large, through GovInfo's
+ * public link service (U.S. Government Publishing Office). No key needed.
+ *
+ * Measured behavior: a section, law or page that exists answers 302 to its
+ * official text; one that does not answers 400. Coverage limits matter for
+ * honesty:
+ *   - U.S. Code: the current published edition. A 400 means the section is
+ *     not in it (repealed, renumbered, or never existed), reported as such.
+ *   - Public laws: GovInfo starts at the 104th Congress (1995). Earlier laws
+ *     are unverified, never "not found".
+ *   - Statutes at Large: volumes 65 (1951) on, and only the page a law
+ *     begins on. A miss is unverified, because a cite to a later page of a
+ *     law is not a fake.
+ * Only numbers go out: title and section, Congress and law number, volume
+ * and page, each checked against a strict pattern before any request. */
+const GOVINFO = "https://www.govinfo.gov/link/";
+const MAX_GOVINFO = 12;
+const USC_SECTION_RE = /^\d{1,5}[A-Za-z]{0,4}(?:-\d{1,4}[A-Za-z]{0,3})?$/;
+
+function govinfoItem(item) {
+  if (!item || typeof item !== "object") return null;
+  const kind = item.kind;
+  if (kind === "usc") {
+    const title = item.title, section = typeof item.section === "string" ? item.section.trim() : "";
+    if (Number.isInteger(title) && title >= 1 && title <= 54 && USC_SECTION_RE.test(section)) {
+      return { kind, title, section, key: "usc:" + title + ":" + section };
+    }
+  } else if (kind === "plaw") {
+    const congress = item.congress, number = item.number;
+    if (Number.isInteger(congress) && congress >= 1 && congress <= 130 &&
+        Number.isInteger(number) && number >= 1 && number <= 9999) {
+      return { kind, congress, number, key: "plaw:" + congress + ":" + number };
+    }
+  } else if (kind === "stat") {
+    const volume = item.volume, page = item.page;
+    if (Number.isInteger(volume) && volume >= 1 && volume <= 200 &&
+        Number.isInteger(page) && page >= 1 && page <= 99999) {
+      return { kind, volume, page, key: "stat:" + volume + ":" + page };
+    }
+  }
+  return null;
+}
+
+function unescapeHtml(t) {
+  return t.replace(/&nbsp;|&#160;/g, " ").replace(/&hellip;/g, "\u2026")
+    .replace(/&lsquo;/g, "\u2018").replace(/&rsquo;/g, "\u2019")
+    .replace(/&ldquo;/g, "\u201c").replace(/&rdquo;/g, "\u201d").replace(/&mdash;/g, "—").replace(/&ndash;/g, "–")
+    .replace(/&sect;/g, "§").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)));
+}
+
+/* What a U.S. Code section page says about itself: the date it is current
+ * through, whether its heading marks it repealed, the years in its
+ * Amendments note, and (only when a quotation needs it) the section text. */
+function parseUscPage(html, wantText) {
+  const out = {};
+  const through = /currentthrough:(\d{4})(\d{2})(\d{2})/.exec(html);
+  if (through) out.as_of = through[1] + "-" + through[2] + "-" + through[3];
+  const head = /<h3[^>]*class="section-head"[^>]*>([\s\S]*?)<\/h3>/.exec(html);
+  const heading = head ? unescapeHtml(head[1].replace(/<[^>]+>/g, "")).trim() : "";
+  out.heading = heading.slice(0, 200);
+  const status = /^\S*\s*[\w–-]+\.\s*(Repealed|Omitted|Transferred|Renumbered)\b/i.exec(heading);
+  if (status) out.repealed = status[1].toLowerCase();
+  const a = html.indexOf("field-start:amendment-note");
+  if (a >= 0) {
+    const b = html.indexOf("field-end:amendment-note", a);
+    const note = html.slice(a, b > a ? b : a + 200000);
+    const years = new Set();
+    for (const m of note.matchAll(/<b>((?:17|18|19|20)\d{2})<\/b>/g)) years.add(m[1]);
+    out.amendment_years = Array.from(years).sort();
+  } else {
+    out.amendment_years = [];
+  }
+  if (wantText && head) {
+    const start = head.index + head[0].length;
+    let end = html.indexOf('class="source-credit"', start);
+    if (end < 0) end = html.indexOf("field-start:", start + 1);
+    const body = html.slice(start, end > start ? end : start + 400000);
+    out.text = unescapeHtml(body.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 400000);
+    out.text_is_complete = out.text.length < 400000;
+  }
+  return out;
+}
+
+async function lookupGovinfo(items, env, withText) {
+  const out = [];
+  for (const it of items) {
+    const base = it.kind === "usc" ? { kind: "usc", title: it.title, section: it.section }
+      : it.kind === "plaw" ? { kind: "plaw", congress: it.congress, number: it.number }
+      : { kind: "stat", volume: it.volume, page: it.page };
+    const wantText = it.kind === "usc" && withText.has(it.key);
+    const ck = "gi1:" + it.key;
+    if (env.CITE_KV) {
+      const hit = await env.CITE_KV.get(ck, { type: "json" });
+      if (hit && (!wantText || hit.text || hit.status !== "found")) {
+        out.push(Object.assign({}, base, hit, { cached: true }));
+        continue;
+      }
+    }
+    if (it.kind === "plaw" && it.congress < 104) {
+      out.push(Object.assign(base, { status: "unavailable",
+        detail: "GovInfo has public laws from the 104th Congress (1995) on, so this older law could not be checked" }));
+      continue;
+    }
+    if (it.kind === "stat" && it.volume < 65) {
+      out.push(Object.assign(base, { status: "unavailable",
+        detail: "GovInfo has the Statutes at Large from volume 65 (1951) on, so this volume could not be checked" }));
+      continue;
+    }
+    const path = it.kind === "usc" ? "uscode/" + it.title + "/" + encodeURIComponent(it.section)
+      : it.kind === "plaw" ? "plaw/" + it.congress + "/public/" + it.number
+      : "statute/" + it.volume + "/" + it.page;
+    let result;
+    try {
+      const r = await fetch(GOVINFO + path + "?link-type=html", { redirect: "manual" });
+      const location = r.headers.get("Location");
+      if (r.status >= 300 && r.status < 400 && location) {
+        const url = new URL(location, GOVINFO).toString();
+        result = { status: "found", url };
+        if (it.kind === "usc") {
+          const page = await fetch(url);
+          if (page.ok) {
+            Object.assign(result, parseUscPage(await page.text(), wantText));
+          } else {
+            result = { status: "unavailable", detail: "GovInfo listed the section but its text did not load" };
+          }
+        }
+      } else if (r.status === 400 || r.status === 404) {
+        result = it.kind === "usc"
+          ? { status: "not_found",
+              detail: "GovInfo's current edition of the U.S. Code has no such section. It may have " +
+                      "been repealed or renumbered, or never existed" }
+          : it.kind === "plaw"
+          ? { status: "not_found", detail: "GovInfo has no public law with that number" }
+          : { status: "unavailable",
+              detail: "no law in GovInfo's Statutes at Large begins on that page; a law is cited " +
+                      "by the page it starts on, so check the page" };
+      } else {
+        result = { status: "unavailable", detail: "GovInfo answered HTTP " + r.status };
+      }
+    } catch (e) {
+      result = { status: "unavailable", detail: "could not reach GovInfo" };
+    }
+    if (env.CITE_KV && result.status !== "unavailable") {
+      await env.CITE_KV.put(ck, JSON.stringify(result),
+        { expirationTtl: result.status === "found" ? 60 * 60 * 24 * 7 : 60 * 60 * 24 });
+    }
+    out.push(Object.assign(base, result));
+  }
+  return out;
+}
+
 async function lookupCfr(items, env, withTextKeys) {
   let dates;
   try {
@@ -426,11 +579,15 @@ async function capVolume(slug, volume, env, budget) {
 async function addPages(results, withPages, env, budget, clusterIds) {
   let slugs;
   for (const result of results) {
-    if (result.status !== "found" || !withPages.has(result.citation) || result.pages_checked) continue;
+    // A range with no last page (opinion markers that ran out) is worth a
+    // second source; a complete one is not.
+    if (result.status !== "found" || !withPages.has(result.citation) ||
+        (result.pages_checked &&
+         (result.last_page != null || result.pages_source === "CourtListener"))) continue;
     const pk = pageKey(result.citation);
     if (env.CITE_KV) {
       const hit = await env.CITE_KV.get(pk, { type: "json" });
-      if (hit) {
+      if (hit && (hit.last_page != null || hit.pages_source === "CourtListener")) {
         Object.assign(result, hit, { pages_checked: true });
         delete result.deferred;
         continue;
@@ -697,7 +854,27 @@ async function handle(request, env) {
 
     const citations = Array.isArray(body && body.citations) ? body.citations : [];
     const cfrRaw = Array.isArray(body && body.cfr) ? body.cfr : [];
-    if (!citations.length && !cfrRaw.length) {
+    const govRaw = Array.isArray(body && body.govinfo) ? body.govinfo : [];
+    if (govRaw.length > MAX_GOVINFO) {
+      return json({ error: "At most " + MAX_GOVINFO + " U.S. Code, public law or Statutes at " +
+        "Large citations per request." }, 413, corsHeaders);
+    }
+    const gov = [];
+    for (const item of govRaw) {
+      const ok = govinfoItem(item);
+      if (!ok) {
+        return json({ error: "Only U.S. Code title and section, public law, and Statutes at " +
+          "Large volume and page numbers are accepted." }, 400, corsHeaders);
+      }
+      gov.push(ok);
+    }
+    const govKeys = new Set(gov.map(i => i.key));
+    const govWithText = new Set(
+      (Array.isArray(body && body.govinfo_with_text) ? body.govinfo_with_text : [])
+        .filter(k => typeof k === "string" && govKeys.has(k))
+        .slice(0, MAX_TEXT_CITATIONS)
+    );
+    if (!citations.length && !cfrRaw.length && !gov.length) {
       return json({ error: "Expected {\"citations\": [\"410 U.S. 113\", ...]} and/or " +
         "{\"cfr\": [{\"title\": 40, \"section\": \"60.4\"}]}." }, 400, corsHeaders);
     }
@@ -778,10 +955,13 @@ async function handle(request, env) {
     const retryAfter = results.rateLimited || 0;
     const uniqueCfr = Array.from(new Map(cfr.map(i => [i.title + ":" + i.section, i])).values());
     const statutes = uniqueCfr.length ? await lookupCfr(uniqueCfr, env, cfrWithText) : [];
+    const uniqueGov = Array.from(new Map(gov.map(i => [i.key, i])).values());
+    const govinfo = uniqueGov.length ? await lookupGovinfo(uniqueGov, env, govWithText) : [];
 
     return json({
       results: results.concat(refused),
       statutes,
+      govinfo,
       retry_after: retryAfter || undefined,
       note: "Existence and metadata, plus opinion text where requested. " +
             "CourtListener does not report whether a case has been overruled, " +

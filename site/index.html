@@ -330,9 +330,9 @@ footer .credit{margin-top:26px; color:var(--quiet)}
   <p class="hero-brief">
     Law-Cite-Buster is a free citation checker for legal briefs. It finds
     every case, statute and regulation you cite, confirms each case and
-    federal regulation is real, and flags wrong names, years, courts and
-    pincites, misquoted language, and regulations that changed after you
-    wrote.
+    federal statute and regulation is real, and flags wrong names, years,
+    courts and pincites, misquoted language, and laws that changed after
+    you wrote.
   </p>
   <p class="hero-note">
     Nothing is stored. Your file is processed in your own browser and never
@@ -487,12 +487,13 @@ footer .credit{margin-top:26px; color:var(--quiet)}
         <li><span><b><a href="https://github.com/freelawproject/eyecite">eyecite</a></b> &#183; Free Law Project</span><span>Citation extraction that fills gaps the built-in parser leaves. Command line tool only: two of its parts are compiled code that cannot run in a browser.</span></li>
         <li><span><b><a href="https://www.courtlistener.com/">CourtListener</a></b> &#183; Free Law Project</span><span>Published US case law. Confirms a case exists, that the name and year match it, and that quoted words appear in it.</span></li>
         <li><span><b><a href="https://case.law/">Caselaw Access Project</a></b> &#183; Harvard Law School</span><span>The first and last page of every published US case through about 2020. Confirms a pincite falls inside the opinion.</span></li>
+        <li><span><b><a href="https://www.govinfo.gov/">GovInfo</a></b> &#183; US Government Publishing Office</span><span>The official U.S. Code, public laws from 1995 on, and the Statutes at Large from 1951 on. Confirms a section or law exists, whether it was repealed, and the years it was amended.</span></li>
         <li><span><b><a href="https://www.ecfr.gov/">eCFR</a></b> &#183; US Government</span><span>The official Code of Federal Regulations, with every amendment date. Confirms a section exists, whether it has been repealed, and whether it changed after your document was written.</span></li>
       </ul>
       <p class="muted">
         Reporter, court and link data is bundled with the page, so those checks
-        run with no network access. CourtListener, the Caselaw Access Project
-        and the eCFR are live services, contacted only with the citation
+        run with no network access. CourtListener, the Caselaw Access Project,
+        GovInfo and the eCFR are live services, contacted only with the citation
         numbers themselves.
       </p>
     </div>
@@ -560,9 +561,12 @@ footer .credit{margin-top:26px; color:var(--quiet)}
       <h3>Scope</h3>
       <p>
         Law&#8209;Cite&#8209;Buster reads United States citation conventions: reporters,
-        circuits, the C.F.R. and the U.S. Code. A brief built on UK or EU
-        citations will parse poorly, and a low count of found citations is the
-        signal to check that rather than to trust the result.
+        circuits, the C.F.R. and the U.S. Code. Foreign law reports, such as
+        the New Zealand Law Reports, are recognized but cannot be confirmed,
+        and state statutes are found but not yet looked up. A brief built on
+        UK or EU citations will parse poorly, and a low count of found
+        citations is the signal to check that rather than to trust the
+        result.
       </p>
     </div>
   </div>

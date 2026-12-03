@@ -137,6 +137,41 @@
     return step(Infinity);
   }
 
+  /* GovInfo answers one U.S. Code section, public law or Statutes at Large
+   * page per request upstream, so these go in small batches of their own. A
+   * batch that fails leaves its items unverified; it never stops the rest. */
+  var GOV_BATCH = 12;
+  function govLabel(g) {
+    if (g.kind === "usc") return g.title + " U.S.C. \u00a7 " + g.section;
+    if (g.kind === "plaw") return "Pub. L. No. " + g.congress + "-" + g.number;
+    return g.volume + " Stat. " + g.page;
+  }
+  function lookupGovinfo(url, gov, needText) {
+    if (!gov.length) return Promise.resolve(null);
+    var out = [], chain = Promise.resolve();
+    for (var i = 0; i < gov.length; i += GOV_BATCH) {
+      (function (chunk) {
+        chain = chain.then(function () {
+          var keys = {};
+          chunk.forEach(function (g) { keys[g.key] = true; });
+          return postLookup(url, {
+            govinfo: chunk.map(function (g) {
+              var item = { kind: g.kind };
+              if (g.kind === "usc") { item.title = g.title; item.section = g.section; }
+              else if (g.kind === "plaw") { item.congress = g.congress; item.number = g.number; }
+              else { item.volume = g.volume; item.page = g.page; }
+              return item;
+            }),
+            govinfo_with_text: needText.filter(function (k) { return keys[k]; })
+          }).then(function (body) {
+            out = out.concat((body && body.govinfo) || []);
+          }, function () { /* those stay unverified */ });
+        });
+      })(gov.slice(i, i + GOV_BATCH));
+    }
+    return chain.then(function () { return out.length ? out : null; });
+  }
+
   function lookupInBatches(url, citations, needText, needPages, cfr, cfrNeedText) {
     var batches = [];
     for (var i = 0; i < citations.length; i += BATCH) {
@@ -221,7 +256,12 @@
         // stays here, because the comparison against it happens in Python.
         var cfr = parsed.cfr || [];
         var cfrNeedText = parsed.cfr_need_text || [];
-        var total = citations.length + cfr.length;
+        // U.S. Code sections, public laws and Statutes at Large pages go to
+        // GovInfo as numbers only (title and section, Congress and law
+        // number, volume and page).
+        var gov = parsed.govinfo || [];
+        var govNeedText = parsed.govinfo_need_text || [];
+        var total = citations.length + cfr.length + gov.length;
         if (!total) { return null; }
         status(
           "Looking up " + total + " citation" + (total === 1 ? "" : "s") +
@@ -229,9 +269,19 @@
             ? ", with full text for " + (needText.length + cfrNeedText.length) : "") + "\u2026",
           { progress: .93 }
         );
-        var sent = citations.concat(cfr.map(function (c) { return c.cite; }));
-        return lookupInBatches(url, citations, needText, needPages, cfr, cfrNeedText)
-          .then(function (answers) {
+        var sent = citations.concat(cfr.map(function (c) { return c.cite; }))
+          .concat(gov.map(govLabel));
+        var answers;
+        var first = citations.length || cfr.length
+          ? lookupInBatches(url, citations, needText, needPages, cfr, cfrNeedText)
+          : Promise.resolve({ results: null, statutes: null });
+        return first
+          .then(function (a) {
+            answers = a;
+            return lookupGovinfo(url, gov, govNeedText);
+          })
+          .then(function (govinfo) {
+            answers.govinfo = govinfo;
             state.sentCitations = sent;
             return answers;
           });
@@ -459,6 +509,7 @@
         corpus_json: state.corpusJson,
         lookups: answers && answers.results,
         statute_lookups: answers && answers.statutes,
+        govinfo_lookups: answers && answers.govinfo,
         lookup_error: lookupError,
         // Only a comprehensive source may call a citation fake. An operator
         // pointing this at a partial corpus must say so in config.js, or a
@@ -607,12 +658,10 @@
     var host;
     try { host = new URL(proxyUrl()).host; } catch (e) { host = "the lookup service"; }
     el("sent-text").textContent =
-      "You turned on the existence check, so " + state.sentCitations.length +
-      " citation strings were sent to " + host + " and checked against " +
-      (CONFIG.citationProxyLabel || "a law library") +
-      (state.sentCitations.some(function (c) { return /C\.F\.R\./.test(c); })
-        ? " and the eCFR" : "") +
-      ". Your document was not sent, and neither was its date. " +
+      state.sentCitations.length + " citation strings were sent to " + host +
+      " and checked against public law libraries (CourtListener, the " +
+      "Caselaw Access Project, the eCFR and GovInfo, as each applies). " +
+      "Your document was not sent, and neither was its date. " +
       "This is the complete list of what left this tab:";
     el("sent-list").textContent = state.sentCitations.join("\n");
   }
