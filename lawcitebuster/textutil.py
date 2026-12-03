@@ -18,7 +18,16 @@ except Exception:  # pragma: no cover
 
 _PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
 _WS_RE = re.compile(r"\s+")
-_ELLIPSIS_RE = re.compile(r"\s*(?:\.\s*\.\s*\.|…)\s*")
+_ELLIPSIS_RE = re.compile(r"\s*(?:\.\s*\.\s*\.|…|\*\s*\*\s*\*)\s*")
+#: A word broken across a line in a PDF: "in- terests", "Taglie-\nri".
+#: Only a true hyphen (ASCII, Unicode hyphen, soft hyphen) followed by
+#: whitespace joins; an en or em dash at a line end is punctuation and is
+#: left alone, and "case-specific" (no space) is untouched.
+_LINE_BREAK_HYPHEN_RE = re.compile(r"(?<=[^\W\d_])[-\u2010\u00ad]\s+(?=[^\W\d_])")
+#: A bracketed alteration and the word it is attached to: "lay[ing]",
+#: "[t]he", "[the child]". The source has different letters there, so the
+#: quotation is checked as the pieces on either side.
+_ALTERED_WORD_RE = re.compile(r"[^\s\[\]]*\[[^\]]{0,60}\][^\s\[\]]*")
 _BRACKETS_RE = re.compile(r"\[[^\]]{0,40}\]")
 _FOOTNOTE_MARK_RE = re.compile(r"(?<=\w)\s*\[?(?:fn)?\d{1,3}\]?(?=\s|$)")
 
@@ -68,19 +77,30 @@ def normalize_for_quote_search(text: str) -> str:
     markers, which are the two things that most often make a correctly quoted
     passage fail a naive substring test.
     """
+    text = dehyphenate(text)
     text = fold(text)
     text = _BRACKETS_RE.sub(" ", text)
     text = _FOOTNOTE_MARK_RE.sub(" ", text)
     return normalize(text)
 
 
-def quote_fragments(quote: str, min_words: int = 4) -> list[str]:
-    """Split a quotation on ellipses into independently searchable fragments.
+def dehyphenate(text: str) -> str:
+    """Rejoin words a PDF broke across lines ("in- terests" -> "interests")."""
+    return _LINE_BREAK_HYPHEN_RE.sub("", text)
 
-    A quotation with an internal ellipsis is not expected to appear verbatim in
-    the source, so each side is checked separately.
+
+def quote_fragments(quote: str, min_words: int = 4) -> list[str]:
+    """Split a quotation into independently searchable fragments.
+
+    Split at omissions (". . .", "…", "* * *") and at bracketed alterations
+    ("lay[ing]", "[t]he"), since neither is expected to appear verbatim in
+    the source; each side is checked separately.
     """
-    parts = [normalize_for_quote_search(p) for p in _ELLIPSIS_RE.split(quote)]
+    quote = dehyphenate(quote)
+    pieces = []
+    for part in _ELLIPSIS_RE.split(quote):
+        pieces.extend(_ALTERED_WORD_RE.split(part))
+    parts = [normalize_for_quote_search(p) for p in pieces]
     kept = [p for p in parts if len(p.split()) >= min_words]
     if kept:
         return kept

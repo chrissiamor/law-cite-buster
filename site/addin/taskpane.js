@@ -203,6 +203,7 @@
     el("verdict-counts").textContent =
       report.counts.fail + " failed · " + report.counts.warn +
       " warnings · " + report.counts.skip + " unverified · " +
+      (report.counts.outside ? report.counts.outside + " not covered · " : "") +
       report.counts.pass + " passed";
 
     var gap = el("gap");
@@ -252,6 +253,7 @@
     var items = report.findings.filter(function (f) {
       if (state.filter === "pass") return f.outcome === "pass";
       if (f.outcome === "pass") return false;
+      if (state.filter === "skip") return f.outcome === "skip" && f.coverage !== "outside";
       return state.filter === "all" || f.outcome === state.filter;
     });
 
@@ -270,7 +272,8 @@
       head.className = "fh";
       var chip = document.createElement("span");
       chip.className = "chip " + f.outcome;
-      chip.textContent = GLYPH[f.outcome] + " " + LABEL[f.outcome];
+      chip.textContent = f.coverage === "outside"
+        ? "\u2013 NOT COVERED" : GLYPH[f.outcome] + " " + LABEL[f.outcome];
       head.appendChild(chip);
       var check = document.createElement("span");
       check.className = "check";
@@ -358,7 +361,9 @@
       "Law-Cite-Buster report: " + report.document,
       "Verdict: " + report.verdict,
       report.counts.fail + " failed, " + report.counts.warn + " warnings, " +
-        report.counts.skip + " unverified, " + report.counts.pass + " passed",
+        report.counts.skip + " unverified, " +
+        (report.counts.outside ? report.counts.outside + " not covered, " : "") +
+        report.counts.pass + " passed",
       ""
     ];
     if (!report.has_library) {

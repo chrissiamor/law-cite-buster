@@ -51,20 +51,19 @@ def _loc(cite: CaseCitation) -> Location:
 
 def check_reporter_known(doc: Document, ctx: CheckContext) -> Iterator[Finding]:
     """Is the reporter abbreviation one that exists?"""
+    for cite in doc.outside_cases:
+        yield Finding(
+            check="reporter_known",
+            outcome=Outcome.PASS,
+            subject=cite.label,
+            message=f"{cite.reporter!r} recognized: {cite.outside}.",
+            location=_loc(cite),
+        )
     for cite in doc.cases:
         via_db = reporters.reporters_db_knows(cite.reporter)
         known = via_db if via_db is not None else reporters.is_known(cite.reporter)
         source = "reporters-db" if via_db is not None else "built-in table"
-        foreign = None if known else reporters.foreign_report(cite.reporter)
-        if foreign:
-            yield Finding(
-                check="reporter_known",
-                outcome=Outcome.PASS,
-                subject=cite.label,
-                message=f"Reporter {cite.reporter!r} recognized as a foreign law report ({foreign}).",
-                location=_loc(cite),
-            )
-        elif known:
+        if known:
             yield Finding(
                 check="reporter_known",
                 outcome=Outcome.PASS,

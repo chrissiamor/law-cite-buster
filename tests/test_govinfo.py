@@ -77,7 +77,7 @@ def test_foreign_reports_are_labeled_not_accused():
     known = _findings("reporter_known")
     for subject in ("Smith v. Jones, 5 H.K.C. 293", "1 NZLR 40"):
         assert exists[subject]["outcome"] == "skip"
-        assert "foreign law report" in exists[subject]["message"]
+        assert "outside the United States" in exists[subject]["message"]
         assert known[subject]["outcome"] == "pass"
 
 

@@ -24,6 +24,11 @@ _DEFERRED = (
     "are remembered."
 )
 
+OUTSIDE_NOTE = (
+    "The libraries this tool checks hold US case law, statutes and "
+    "regulations, so it could not be confirmed here."
+)
+
 
 def _memo(ctx: CheckContext) -> dict[str, LookupResult]:
     store = ctx.config.setdefault("_lookups", {})
@@ -55,22 +60,17 @@ def _loc(cite: Any) -> Location:
 
 def check_authority_exists(doc: Document, ctx: CheckContext) -> Iterator[Finding]:
     """Does the cited authority exist in the law library?"""
+    for cite in doc.outside_cases:
+        yield Finding(
+            check="authority_exists",
+            outcome=Outcome.SKIP,
+            subject=cite.label,
+            message=f"Not covered: this is {cite.outside}. " + OUTSIDE_NOTE,
+            severity=Severity.MINOR,
+            location=_loc(cite),
+            evidence={"coverage": "outside"},
+        )
     for cite in doc.cases:
-        foreign = reporters.foreign_report(cite.reporter)
-        if foreign:
-            yield Finding(
-                check="authority_exists",
-                outcome=Outcome.SKIP,
-                subject=cite.label,
-                message=(
-                    f"Not verified: this is a foreign law report ({foreign}). "
-                    "The libraries this tool checks cover US law only, so "
-                    "confirm it in that jurisdiction's own reports."
-                ),
-                severity=Severity.MINOR,
-                location=_loc(cite),
-            )
-            continue
         result = lookup_case(ctx, cite)
         if result.status is LookupStatus.FOUND:
             a = result.authority
