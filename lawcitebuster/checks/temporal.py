@@ -191,7 +191,10 @@ def check_provision_amended_since(doc: Document, ctx: CheckContext) -> Iterator[
             )
             continue
 
-        if not authority.versions:
+        # A version with no start date is the baseline (as enacted, or where
+        # the source's history begins), not an amendment.
+        amendments = [v for v in authority.versions if v.effective_from]
+        if not amendments:
             yield Finding(
                 check="provision_amended_since",
                 outcome=Outcome.PASS,
@@ -202,18 +205,21 @@ def check_provision_amended_since(doc: Document, ctx: CheckContext) -> Iterator[
             continue
 
         if needed is None:
+            # Without the document's date the question cannot be settled,
+            # but the reader can act on it: here is when it changed.
+            when = ", ".join(v.effective_from or "?" for v in amendments)
             yield Finding(
                 check="provision_amended_since",
-                outcome=Outcome.SKIP,
+                outcome=Outcome.WARN,
                 subject=statute.label,
                 message=(
-                    f"{statute.label} has {len(authority.versions)} recorded "
-                    "versions, but the document carries no date, so whether it "
-                    "relies on a superseded one could not be determined."
+                    f"Amended {len(amendments)} time(s) according to "
+                    f"{result.provider}: {when}. No date was found in the "
+                    "document, so confirm it relies on the text as amended."
                 ),
-                severity=Severity.MAJOR,
+                severity=Severity.MINOR,
                 location=loc,
-                suggestion="Pass --as-of YYYY-MM-DD to check against a given date.",
+                evidence={"amendments": when},
             )
             continue
 

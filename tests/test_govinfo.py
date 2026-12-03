@@ -88,3 +88,31 @@ def test_unverified_message_does_not_repeat_the_source():
         lookups_source="CourtListener")
     msg = [f for f in rep["findings"] if f["check"] == "authority_exists"][0]["message"]
     assert msg.count("CourtListener") == 1
+
+
+def test_older_public_law_confirmed_only_by_govinfo_record():
+    text = "Pub. L. No. 100-300, 102 Stat. 437 (1988); Pub. L. No. 100-235, 101 Stat. 1724.\n"
+    old = "GovInfo has public laws from the 104th Congress (1995) on"
+    gov = [
+        {"kind": "plaw", "congress": 100, "number": 300, "status": "unavailable", "detail": old},
+        {"kind": "plaw", "congress": 100, "number": 235, "status": "unavailable", "detail": old},
+        {"kind": "stat", "volume": 102, "page": 437, "status": "found", "url": "u",
+         "public_laws": ["100-300"]},
+        # Found, but its record names no law: sitting side by side proves nothing.
+        {"kind": "stat", "volume": 101, "page": 1724, "status": "found", "url": "u"},
+    ]
+    rep = json.loads(web.analyze_json(json.dumps(
+        {"text": text, "name": "t", "lookups": [], "govinfo_lookups": gov})))
+    got = {f["subject"]: f for f in rep["findings"] if f["check"] == "authority_exists"}
+    assert got["Pub. L. No. 100-300"]["outcome"] == "pass"
+    assert "102 Stat. 437" in got["Pub. L. No. 100-300"]["message"]
+    assert got["Pub. L. No. 100-235"]["outcome"] == "skip"
+
+
+def test_no_amendments_passes_even_without_a_date():
+    rep = json.loads(web.analyze_json(json.dumps({
+        "text": "22 U.S.C. § 9001(b).\n", "name": "t", "lookups": [],
+        "govinfo_lookups": [{"kind": "usc", "title": 22, "section": "9001", "status": "found",
+                             "url": "u", "as_of": "2025-01-06", "amendment_years": []}]})))
+    amended = [f for f in rep["findings"] if f["check"] == "provision_amended_since"]
+    assert [f["outcome"] for f in amended] == ["pass"]
