@@ -246,8 +246,7 @@ class _NoLookup:
         reason = " ".join(str(error).split())[:200] if error else ""
         if reason == "off":
             self.detail = (
-                "the case lookup was switched off. Tick \u201cCheck whether "
-                "each case exists\u201d under the upload box and run it again"
+                "the case lookup was switched off for this run"
             )
         elif reason:
             self.detail = f"the citation lookup failed ({reason})"

@@ -277,8 +277,7 @@ a.btn{display:inline-block; text-decoration:none; border-bottom:0}
 }
 .corpus-pick::file-selector-button:hover{border-color:var(--ink)}
 .opt-row b{display:block; color:var(--ink); font-weight:500; font-size:15px}
-.lookup-row{margin:22px 0 0}
-.lookup-row input{accent-color:var(--ink)}
+.lookup-row{margin:22px 0 0; display:block}
 .opt-note{font-size:14px; color:var(--quiet); line-height:1.55; margin-top:3px}
 .opt-status{margin:12px 0 0; padding:10px 12px; font-size:14px; background:var(--moss-wash); color:var(--moss)}
 .opt-status.err{background:var(--claret-wash); color:var(--claret)}
@@ -342,10 +341,7 @@ footer .credit{margin-top:26px; color:var(--quiet)}
     <p class="drop-alt">or <button type="button" class="linkish" id="try-sample">run a sample brief with planted errors</button></p>
   </div>
 
-  <label class="opt-row lookup-row">
-    <input type="checkbox" id="opt-lookup" checked />
-    <span><b>Check whether each case exists</b><span class="opt-note" id="opt-lookup-note"></span></span>
-  </label>
+  <p class="opt-note lookup-row" id="opt-lookup-note"></p>
   <p class="memo" id="privacy-badge" data-state="pending">
     <span id="privacy-badge-text">Checking where your file goes&#8230;</span>
   </p>
@@ -488,9 +484,8 @@ footer .credit{margin-top:26px; color:var(--quiet)}
       <p class="muted">
         Reporter, court and link data is bundled with the page, so those checks
         run with no network access. CourtListener, the Caselaw Access Project
-        and the eCFR are live services, contacted only while the existence
-        check is on (it is by default), and only with the citation numbers
-        themselves.
+        and the eCFR are live services, contacted only with the citation
+        numbers themselves.
       </p>
     </div>
 
@@ -543,11 +538,11 @@ footer .credit{margin-top:26px; color:var(--quiet)}
         The page also sets a Content Security Policy that allows connections
         only to itself, the runtime CDN and the citation lookup service. A
         modified page could not send your file anywhere else without that
-        policy visibly changing. With the existence check on, the lookup
-        service receives the citation strings only, such as
-        &#8220;410 U.S. 113&#8221;, and passes them to CourtListener; turn
-        the check off and nothing about your document leaves this tab. The
-        typefaces are served from this site rather than a font CDN.
+        policy visibly changing. The lookup service receives the citation
+        strings only, such as &#8220;410 U.S. 113&#8221;, and passes them to
+        the law libraries listed above. Nothing else about your document
+        leaves this tab. The typefaces are served from this site rather than
+        a font CDN.
       </p>
     </div>
   </div>
