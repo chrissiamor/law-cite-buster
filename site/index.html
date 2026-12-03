@@ -143,10 +143,11 @@ h1{
   font-family:var(--serif); font-weight:500;
   font-size:clamp(34px,4.8vw,56px); line-height:1.08; letter-spacing:-.025em;
 }
-.hero-note{
+.hero-brief{
   margin:30px 0 0; padding-top:26px; border-top:1px solid var(--rule);
-  font-size:17px; max-width:52ch;
+  font-size:19px; line-height:1.5; max-width:56ch; color:var(--ink);
 }
+.hero-note{margin:16px 0 0; font-size:17px; max-width:56ch}
 .hero-meta{margin:14px 0 40px; font-size:14px; color:var(--quiet)}
 
 /* ---- drop ---- */
@@ -326,6 +327,13 @@ footer .credit{margin-top:26px; color:var(--quiet)}
 <main id="main">
 <section class="hero wrap">
   <h1>Upload a brief.<br />Check every citation.</h1>
+  <p class="hero-brief">
+    Law-Cite-Buster is a free citation checker for legal briefs. It finds
+    every case, statute and regulation you cite, confirms each case and
+    federal regulation is real, and flags wrong names, years, courts and
+    pincites, misquoted language, and regulations that changed after you
+    wrote.
+  </p>
   <p class="hero-note">
     Nothing is stored. Your file is processed in your own browser and never
     sent to a server.
