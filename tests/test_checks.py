@@ -431,9 +431,13 @@ def test_as_of_overrides_the_document_date_for_amendments():
     assert_has(r, "provision_amended_since", Outcome.FAIL)
 
 
-def test_undated_document_cannot_be_checked_for_amendments():
+def test_undated_document_is_warned_about_amendments():
+    """No date to compare against, but the amendment dates are known: the
+    reader is told when it changed, as a warning, not left with nothing."""
     r = run("Notice is governed by 15 U.S.C. § 8888.", corpus=LIBRARY)
-    assert_has(r, "provision_amended_since", Outcome.SKIP)
+    assert_has(r, "provision_amended_since", Outcome.WARN)
+    f = [f for f in r.findings if f.check == "provision_amended_since"][0]
+    assert "No date was found" in f.message and "Amended" in f.message
 
 
 def test_amendment_status_is_unverified_when_the_backend_lacks_history():

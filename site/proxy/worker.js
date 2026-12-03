@@ -363,7 +363,7 @@ async function lookupGovinfo(items, env, withText) {
       : it.kind === "plaw" ? { kind: "plaw", congress: it.congress, number: it.number }
       : { kind: "stat", volume: it.volume, page: it.page };
     const wantText = it.kind === "usc" && withText.has(it.key);
-    const ck = "gi1:" + it.key;
+    const ck = "gi2:" + it.key;
     if (env.CITE_KV) {
       const hit = await env.CITE_KV.get(ck, { type: "json" });
       if (hit && (!wantText || hit.text || hit.status !== "found")) {
@@ -386,11 +386,36 @@ async function lookupGovinfo(items, env, withText) {
       : "statute/" + it.volume + "/" + it.page;
     let result;
     try {
-      const r = await fetch(GOVINFO + path + "?link-type=html", { redirect: "manual" });
+      // The U.S. Code page is read, so ask for HTML. Public laws and the
+      // Statutes at Large only need to exist, and older volumes are
+      // published as PDF only, so ask for the default (PDF) link, which is
+      // never downloaded: the redirect alone is the answer.
+      const r = await fetch(GOVINFO + path + (it.kind === "usc" ? "?link-type=html" : ""),
+        { redirect: "manual" });
       const location = r.headers.get("Location");
       if (r.status >= 300 && r.status < 400 && location) {
         const url = new URL(location, GOVINFO).toString();
         result = { status: "found", url };
+        if (it.kind === "stat") {
+          // Which public law is printed here, from the page's catalog record
+          // (small XML). Lets an older public law, before GovInfo's public
+          // law collection begins, be confirmed through its own Statutes at
+          // Large citation. Best effort: nothing found means nothing claimed.
+          try {
+            const mods = await fetch(GOVINFO + path + "?link-type=mods");
+            if (mods.ok) {
+              const xml = (await mods.text()).slice(0, 200000);
+              const laws = new Set();
+              for (const m of xml.matchAll(/(?:Public\s+Law|Pub\.?\s*L\.?)\s*(?:No\.?\s*)?(\d{1,3})\s*[-\u2010-\u2014]\s*(\d{1,4})/gi)) {
+                laws.add(parseInt(m[1], 10) + "-" + parseInt(m[2], 10));
+              }
+              for (const m of xml.matchAll(/congress="(\d{1,3})"[^>]*number="(\d{1,4})"/gi)) {
+                laws.add(parseInt(m[1], 10) + "-" + parseInt(m[2], 10));
+              }
+              if (laws.size) result.public_laws = Array.from(laws).slice(0, 20);
+            }
+          } catch (e) { /* the page is still found */ }
+        }
         if (it.kind === "usc") {
           const page = await fetch(url);
           if (page.ok) {

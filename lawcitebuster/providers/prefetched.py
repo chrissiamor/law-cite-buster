@@ -395,9 +395,13 @@ class PrefetchedGovInfoProvider:
         self._found: dict[str, Authority] = {}
         self._missing: dict[str, str] = {}
         self._unavailable: dict[str, str] = {}
-        for entry in results or []:
-            if isinstance(entry, dict):
-                self._load(entry)
+        #: Public laws GovInfo's catalog says are printed on a Statutes at
+        #: Large page it found: "100-300" -> "102 Stat. 437".
+        self._printed_at: dict[str, str] = {}
+        entries = [e for e in (results or []) if isinstance(e, dict)]
+        for entry in entries:
+            self._load(entry)
+        self._confirm_older_public_laws()
 
     @property
     def size(self) -> int:
@@ -417,12 +421,35 @@ class PrefetchedGovInfoProvider:
             return
         status = str(entry.get("status") or "").lower()
         detail = str(entry.get("detail") or "")
+        if status == "found" and kind == "stat":
+            for law in entry.get("public_laws") or []:
+                if isinstance(law, str) and re.match(r"^\d{1,3}-\d{1,4}$", law):
+                    _, vol, page = key.split(":")
+                    self._printed_at.setdefault(law, f"{vol} Stat. {page}")
         if status == "found":
             self._found[key] = self._authority(key, entry)
         elif status == "not_found":
             self._missing[key] = detail or "GovInfo has no such provision"
         else:
             self._unavailable[key] = detail or "GovInfo lookup did not complete"
+
+    def _confirm_older_public_laws(self) -> None:
+        """A public law GovInfo cannot look up by number (before 1995) is
+        confirmed when GovInfo's own record for a Statutes at Large page in
+        this document names it. Nothing is inferred from the two citations
+        merely sitting side by side."""
+        for key in list(self._unavailable):
+            if not key.startswith("plaw:"):
+                continue
+            _, congress, number = key.split(":")
+            where = self._printed_at.get(f"{congress}-{number}")
+            if where:
+                del self._unavailable[key]
+                self._found[key] = Authority(
+                    cite=f"Pub. L. No. {congress}-{number}",
+                    source=self.name,
+                    raw={"via": "govinfo", "printed_at": where},
+                )
 
     def _authority(self, key: str, entry: dict[str, Any]) -> Authority:
         kind, a, b = key.split(":")
@@ -481,7 +508,9 @@ class PrefetchedGovInfoProvider:
                 provider=self.name,
             )
         if key in self._found:
-            return LookupResult.hit(self._found[key], provider=self.name)
+            where = self._found[key].raw.get("printed_at")
+            label = f"{self.name}, which lists it at {where}" if where else self.name
+            return LookupResult.hit(self._found[key], provider=label)
         if key in self._missing:
             return LookupResult.missing(self._missing[key], provider=self.name)
         if key in self._unavailable:
